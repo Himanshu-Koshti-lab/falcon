@@ -28,7 +28,7 @@ pgaas_db_env() {
   value=$(kubectl -n "$FALCON_NS" get secret falcon-db -o jsonpath='{.data.PGDATABASE}' 2>/dev/null)
   if [ -z "$value" ]; then
     _pgaas_fail "no Secret falcon-db in the cluster yet. Run 'make deploy' once (it gets the database from PGaas),
-           or check: kubectl -n $FALCON_NS logs deploy/falcon-pgaas-agent"
+           or check: kubectl -n $FALCON_NS logs deploy/falcon -c pgaas-agent"
     return 1
   fi
   _pgaas_get() { kubectl -n "$FALCON_NS" get secret falcon-db -o jsonpath="{.data.$1}" | base64 -d; }
