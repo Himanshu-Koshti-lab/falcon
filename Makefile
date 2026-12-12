@@ -63,7 +63,7 @@ pgaas-token:
 	  test -n "$$token" || { echo "no token given"; exit 1; }; \
 	  kubectl -n $(NS) create secret generic falcon-pgaas-token --from-literal=PGAAS_TOKEN="$$token" \
 	    --dry-run=client -o yaml | kubectl apply -f - >/dev/null && echo "secret/falcon-pgaas-token saved"
-	@kubectl -n $(NS) rollout restart deploy/falcon-pgaas-agent >/dev/null 2>&1 || true
+	@kubectl -n $(NS) rollout restart deploy/falcon >/dev/null 2>&1 || true
 
 check-token:
 	@kubectl -n $(NS) get secret falcon-pgaas-token >/dev/null 2>&1 || \
@@ -79,21 +79,22 @@ ers-key:
 	@kubectl -n $(NS) rollout restart deploy/falcon >/dev/null 2>&1 || true
 
 deploy: kind-load check-token
+	@# pgaas-agent used to be a Deployment of its own; it is a sidecar in Falcon's pod now, so the old one goes.
+	@kubectl -n $(NS) delete deploy/falcon-pgaas-agent --ignore-not-found >/dev/null
 	@# Same image tag after a rebuild: if it was already running, restart it so the pod picks up the new image.
 	@existed=$$(kubectl -n $(NS) get deploy/falcon -o name 2>/dev/null); \
 	  kubectl apply -k $(OVERLAY) && \
 	  if [ -n "$$existed" ]; then kubectl -n $(NS) rollout restart deploy/falcon; fi
-	kubectl -n $(NS) rollout status deploy/falcon-pgaas-agent --timeout=120s
-	@# Falcon waits for the Secret falcon-db, which pgaas-agent writes once PGaas sends the credentials.
+	@# Falcon waits for the Secret falcon-db, which its pgaas-agent sidecar writes once PGaas sends the credentials.
 	kubectl -n $(NS) rollout status deploy/falcon --timeout=300s || \
-	  { echo "Still waiting for the database: kubectl -n $(NS) logs deploy/falcon-pgaas-agent"; exit 1; }
+	  { echo "Still waiting for the database: kubectl -n $(NS) logs deploy/falcon -c pgaas-agent"; exit 1; }
 	@kubectl -n $(NS) get secret falcon-ers-key >/dev/null 2>&1 || echo "No ERS key yet: Falcon runs but reads nothing. Register it in ERS, then: make ers-key"
 	@echo "Now: make port-forward  ->  http://localhost:$(LOCAL_PORT)"
 
 status:
 	kubectl -n $(NS) get pods,svc -o wide -l app.kubernetes.io/part-of=falcon
 	@db=$$(kubectl -n $(NS) get secret falcon-db -o jsonpath='{.data.PGDATABASE}' 2>/dev/null | base64 -d); \
-	  echo "database: $${db:-not delivered yet (kubectl -n $(NS) logs deploy/falcon-pgaas-agent)}"
+	  echo "database: $${db:-not delivered yet (kubectl -n $(NS) logs deploy/falcon -c pgaas-agent)}"
 
 port-forward:
 	kubectl -n $(NS) port-forward svc/falcon $(LOCAL_PORT):8099

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **pgaas-agent is a sidecar in Falcon's pod** instead of a Deployment of its own: one pod (`2/2`) per Falcon. Only
+  the agent container gets a Kubernetes token. The Service `falcon-pgaas-agent` keeps its name, so the PGaas registry
+  entry is unchanged. `make deploy` removes the old agent Deployment.
+
 ## 0.1.0
 
 First version.
