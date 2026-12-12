@@ -1,0 +1,107 @@
+.PHONY: install backend frontend build run test image kind-load pgaas-token check-token ers-key deploy status port-forward undeploy clean
+
+# Recipes use bash: `source` and /dev/tcp in scripts/pgaas-db.sh.
+SHELL := /bin/bash
+
+VERSION := $(shell node -p "require('./server/package.json').version")
+IMAGE ?= falcon:$(VERSION)
+
+install:
+	cd server && npm install
+	cd frontend && npm install
+
+## Local development: `make backend` and `make frontend` in two terminals, open http://localhost:5177.
+## The server uses Falcon's PGaas database from kind (scripts/pgaas-db.sh), so `make deploy` must have run once.
+## ERS: the kind port-forward (`make port-forward` in the ERS repo, localhost:8198) and your key in ERS_KEY:
+##   ERS_KEY=ers_… make backend
+ERS_URL ?= http://localhost:8198
+
+backend:
+	source scripts/pgaas-db.sh && cd server && ERS_URL=$(ERS_URL) npm run dev
+
+frontend:
+	cd frontend && npm install && npm run dev
+
+## One server with the UI bundled in, on the PGaas database: open http://localhost:8099.
+build:
+	cd frontend && npm ci && npm run build
+	cd server && npm ci
+
+run: build
+	source scripts/pgaas-db.sh && cd server && ERS_URL=$(ERS_URL) npm start
+
+## Server unit tests and the UI type check + lint
+test:
+	cd server && npm test
+	cd frontend && npm run build && npm run lint
+
+image:
+	docker build -t $(IMAGE) .
+
+# ---- kind --------------------------------------------------------------------------------------------------------
+# Falcon in the local kind cluster: namespace product-$(ENV), its database from PGaas in infra-$(ENV), ERS in the
+# same namespace. Manifests in deploy/overlays/$(ENV)/.
+#   make pgaas-token    store the app token a PGaas admin issued for falcon/dev (once; asks for it, does not echo it)
+#   make ers-key        store the access key of Falcon's ERS registration (once; asks for it, does not echo it)
+#   make deploy         image → load into kind → apply → wait for the database
+#   make port-forward   open http://localhost:$(LOCAL_PORT)
+#   make undeploy       delete Falcon (the shared namespace and the database in PGaas stay)
+KIND_CLUSTER ?= learn
+ENV          ?= dev
+NS           := product-$(ENV)
+OVERLAY      := deploy/overlays/$(ENV)
+# Local ports per environment: dev 8199 (8099 is the local run).
+LOCAL_PORT   ?= 8199
+
+kind-load: image
+	kind load docker-image $(IMAGE) --name $(KIND_CLUSTER)
+
+## The token from PGaas → Registry → falcon/dev → issue token. pgaas-agent uses it to ask for the database.
+pgaas-token:
+	@kubectl apply -f $(OVERLAY)/namespace.yaml >/dev/null
+	@printf "PGaas app token for falcon/$(ENV): "; stty -echo 2>/dev/null; read token; stty echo 2>/dev/null; echo; \
+	  test -n "$$token" || { echo "no token given"; exit 1; }; \
+	  kubectl -n $(NS) create secret generic falcon-pgaas-token --from-literal=PGAAS_TOKEN="$$token" \
+	    --dry-run=client -o yaml | kubectl apply -f - >/dev/null && echo "secret/falcon-pgaas-token saved"
+	@kubectl -n $(NS) rollout restart deploy/falcon-pgaas-agent >/dev/null 2>&1 || true
+
+check-token:
+	@kubectl -n $(NS) get secret falcon-pgaas-token >/dev/null 2>&1 || \
+	  { echo "No PGaas app token yet: ask a PGaas admin to issue one for falcon/$(ENV), then run: make pgaas-token"; exit 1; }
+
+## The key ERS shows once, after an admin approved Falcon's CONSUMER registration (docs/ers-registration.md).
+ers-key:
+	@kubectl apply -f $(OVERLAY)/namespace.yaml >/dev/null
+	@printf "ERS access key for falcon (ers_…): "; stty -echo 2>/dev/null; read key; stty echo 2>/dev/null; echo; \
+	  case "$$key" in ers_*) ;; *) echo "that does not look like an ERS key (ers_…)"; exit 1;; esac; \
+	  kubectl -n $(NS) create secret generic falcon-ers-key --from-literal=ERS_KEY="$$key" \
+	    --dry-run=client -o yaml | kubectl label --local -f - app.kubernetes.io/part-of=falcon -o yaml | kubectl apply -f - >/dev/null && echo "secret/falcon-ers-key saved"
+	@kubectl -n $(NS) rollout restart deploy/falcon >/dev/null 2>&1 || true
+
+deploy: kind-load check-token
+	@# Same image tag after a rebuild: if it was already running, restart it so the pod picks up the new image.
+	@existed=$$(kubectl -n $(NS) get deploy/falcon -o name 2>/dev/null); \
+	  kubectl apply -k $(OVERLAY) && \
+	  if [ -n "$$existed" ]; then kubectl -n $(NS) rollout restart deploy/falcon; fi
+	kubectl -n $(NS) rollout status deploy/falcon-pgaas-agent --timeout=120s
+	@# Falcon waits for the Secret falcon-db, which pgaas-agent writes once PGaas sends the credentials.
+	kubectl -n $(NS) rollout status deploy/falcon --timeout=300s || \
+	  { echo "Still waiting for the database: kubectl -n $(NS) logs deploy/falcon-pgaas-agent"; exit 1; }
+	@kubectl -n $(NS) get secret falcon-ers-key >/dev/null 2>&1 || echo "No ERS key yet: Falcon runs but reads nothing. Register it in ERS, then: make ers-key"
+	@echo "Now: make port-forward  ->  http://localhost:$(LOCAL_PORT)"
+
+status:
+	kubectl -n $(NS) get pods,svc -o wide -l app.kubernetes.io/part-of=falcon
+	@db=$$(kubectl -n $(NS) get secret falcon-db -o jsonpath='{.data.PGDATABASE}' 2>/dev/null | base64 -d); \
+	  echo "database: $${db:-not delivered yet (kubectl -n $(NS) logs deploy/falcon-pgaas-agent)}"
+
+port-forward:
+	kubectl -n $(NS) port-forward svc/falcon $(LOCAL_PORT):8099
+
+## The namespace is shared with the other product apps, so only Falcon's own objects go. The database stays in PGaas.
+undeploy:
+	kubectl -n $(NS) delete -k deploy/base --ignore-not-found
+	kubectl -n $(NS) delete secret/falcon-pgaas-token secret/falcon-db secret/falcon-ers-key --ignore-not-found
+
+clean:
+	rm -rf frontend/dist server/node_modules frontend/node_modules .run

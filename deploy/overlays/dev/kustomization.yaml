@@ -1,0 +1,35 @@
+# Falcon in the dev environment: namespace product-dev. Only what differs from deploy/base/ is here.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: product-dev
+resources:
+  - namespace.yaml
+  - ../../base
+patches:
+  # pgaas-agent asks the PGaas of the same environment (in infra-dev) for the registry entry falcon/dev.
+  - target: {kind: Deployment, name: falcon-pgaas-agent}
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: {name: falcon-pgaas-agent}
+      spec:
+        template:
+          spec:
+            containers:
+              - name: agent
+                env:
+                  - {name: PGAAS_ENV, value: dev}
+                  - {name: PGAAS_URL, value: "http://pgaas.infra-dev.svc.cluster.local:8090"}
+  # ERS of the same environment, in the same namespace.
+  - target: {kind: Deployment, name: falcon}
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: {name: falcon}
+      spec:
+        template:
+          spec:
+            containers:
+              - name: falcon
+                env:
+                  - {name: ERS_URL, value: "http://ers.product-dev.svc.cluster.local:8098"}

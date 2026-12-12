@@ -1,0 +1,64 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: falcon
+  labels: {app.kubernetes.io/name: falcon, app.kubernetes.io/part-of: falcon}
+spec:
+  selector: {app.kubernetes.io/name: falcon}
+  ports:
+    - name: http
+      port: 8099
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: falcon
+  labels: {app.kubernetes.io/name: falcon, app.kubernetes.io/part-of: falcon}
+spec:
+  # One replica: ERS hands each event out once per registration, so a second pod would only split the stream
+  # (and the pause switch lives in the pod's memory). The events are in PostgreSQL, so a restart loses nothing.
+  replicas: 1
+  strategy: {type: Recreate}   # never two pods reading the same registration during a rollout
+  selector:
+    matchLabels: {app.kubernetes.io/name: falcon}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: falcon, app.kubernetes.io/part-of: falcon}
+    spec:
+      # No Docker-link style env vars (FALCON_PORT=tcp://...) for every Service: they can clash with app settings.
+      enableServiceLinks: false
+      automountServiceAccountToken: false   # the app never talks to the Kubernetes API
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: falcon
+          image: falcon:0.1.0                # the release version: bumped with server/package.json
+          imagePullPolicy: IfNotPresent      # loaded into kind by `make deploy`, not pulled from a registry
+          ports:
+            - name: http
+              containerPort: 8099
+          envFrom:
+            # DATABASE_URL (and PG*, SPRING_DATASOURCE_*), written by pgaas-agent.
+            - secretRef: {name: falcon-db}
+            # ERS_KEY, the access key of Falcon's ERS registration (`make ers-key`). Optional: without it Falcon
+            # runs and says so, but reads nothing.
+            - secretRef: {name: falcon-ers-key, optional: true}
+          env:
+            - {name: ERS_URL, value: ERS}   # set by the overlay
+          readinessProbe:
+            httpGet: {path: /readyz, port: http}
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 15
+          resources:
+            requests: {cpu: 10m, memory: 64Mi}
+            limits: {memory: 192Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}

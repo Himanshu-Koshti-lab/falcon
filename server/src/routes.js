@@ -1,0 +1,131 @@
+import { Router } from 'express'
+import { config } from './config.js'
+import { consumer, setPaused } from './consumer.js'
+import { pool } from './db.js'
+
+export const api = Router()
+
+// Changes need a custom header: a browser on another site cannot send one without a CORS preflight, which
+// Falcon never answers, so a page elsewhere cannot pause the consumer.
+api.use((req, res, next) => {
+  if (req.method !== 'GET' && req.get('X-Falcon') !== '1') return res.status(403).json({ message: 'Missing X-Falcon header' })
+  next()
+})
+
+const WINDOWS = { 15: 1, 60: 1, 360: 5, 1440: 15 } // window minutes → bucket minutes
+
+api.get('/status', async (_req, res) => {
+  let database = { ok: true, error: null }
+  try {
+    await pool.query('SELECT 1')
+  } catch (e) {
+    database = { ok: false, error: e.message }
+  }
+  const r = consumer.registration
+  res.json({
+    version: process.env.npm_package_version ?? '0.1.0',
+    ers: {
+      url: config.ersUrl,
+      keyConfigured: Boolean(config.ersKey),
+      registration: r && { id: r.registration, app: r.app, event: r.event, topic: r.topic, version: r.version, direction: r.direction, fields: r.fields },
+    },
+    consumer: {
+      state: consumer.state,
+      received: consumer.received,
+      lastPollAt: consumer.lastPollAt,
+      lastEventAt: consumer.lastEventAt,
+      error: consumer.error,
+      errorAt: consumer.errorAt,
+      masking: config.maskSensitive,
+    },
+    database,
+  })
+})
+
+api.post('/consumer/pause', (_req, res) => {
+  if (!setPaused(true)) return res.status(409).json({ message: 'No ERS key: the consumer is not running' })
+  res.json({ state: consumer.state })
+})
+
+api.post('/consumer/resume', (_req, res) => {
+  if (!setPaused(false)) return res.status(409).json({ message: 'No ERS key: the consumer is not running' })
+  res.json({ state: consumer.state })
+})
+
+api.get('/stats', async (req, res) => {
+  const minutes = Number(req.query.minutes ?? 60)
+  const bucket = WINDOWS[minutes]
+  if (!bucket) return res.status(400).json({ message: `minutes must be one of ${Object.keys(WINDOWS).join(', ')}` })
+  const since = `now() - make_interval(mins => ${minutes})`
+  const [totals, timeline, merchants, currencies, producers] = await Promise.all([
+    pool.query(`SELECT count(*) AS total, count(*) FILTER (WHERE malformed) AS malformed,
+                       count(DISTINCT data->>'cardNumber') AS cards, max(received_at) AS last_at
+                FROM events WHERE received_at > ${since}`),
+    pool.query(
+      `SELECT to_timestamp(floor(extract(epoch FROM received_at) / ($1 * 60)) * $1 * 60) AS at, count(*) AS n
+       FROM events WHERE received_at > ${since} GROUP BY 1 ORDER BY 1`,
+      [bucket],
+    ),
+    pool.query(`SELECT data->>'merchant' AS name, count(*) AS n FROM events
+                WHERE received_at > ${since} AND data ? 'merchant' GROUP BY 1 ORDER BY n DESC, name LIMIT 8`),
+    pool.query(`SELECT data->>'currency' AS currency, count(*) AS n,
+                       sum(CASE WHEN jsonb_typeof(data->'amount') = 'number' THEN (data->>'amount')::numeric END) AS amount
+                FROM events WHERE received_at > ${since} AND data ? 'amount' GROUP BY 1 ORDER BY n DESC LIMIT 6`),
+    pool.query(`SELECT coalesce(producer, '(not via ERS)') AS name, count(*) AS n FROM events
+                WHERE received_at > ${since} GROUP BY 1 ORDER BY n DESC LIMIT 6`),
+  ])
+  const t = totals.rows[0]
+  // Every bucket of the window, empty ones included, so the chart has no gaps.
+  const counts = new Map(timeline.rows.map((r) => [new Date(r.at).getTime(), r.n]))
+  const step = bucket * 60_000
+  const end = Math.floor(Date.now() / step) * step
+  const buckets = []
+  for (let at = end - (minutes / bucket - 1) * step; at <= end; at += step) {
+    buckets.push({ at: new Date(at).toISOString(), count: counts.get(at) ?? 0 })
+  }
+  res.json({
+    minutes,
+    bucketMinutes: bucket,
+    total: t.total,
+    malformed: t.malformed,
+    cards: t.cards,
+    lastAt: t.last_at,
+    timeline: buckets,
+    merchants: merchants.rows.map((r) => ({ name: r.name ?? '(none)', count: r.n })),
+    currencies: currencies.rows.map((r) => ({ currency: r.currency ?? '(none)', count: r.n, amount: r.amount == null ? null : Number(r.amount) })),
+    producers: producers.rows.map((r) => ({ name: r.name, count: r.n })),
+  })
+})
+
+api.get('/events', async (req, res) => {
+  const limit = Math.min(Math.max(Number(req.query.limit ?? 50) || 50, 1), 200)
+  const before = req.query.before ? Number(req.query.before) : null
+  const q = typeof req.query.q === 'string' ? req.query.q.trim() : ''
+  const where = []
+  const params = []
+  if (before) {
+    params.push(before)
+    where.push(`id < $${params.length}`)
+  }
+  if (q) {
+    params.push(`%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`)
+    where.push(`data::text ILIKE $${params.length}`)
+  }
+  params.push(limit)
+  const rows = await pool.query(
+    `SELECT id, event, version, producer, kafka_partition AS partition, kafka_offset AS offset,
+            event_time AS "eventTime", received_at AS "receivedAt", malformed, data
+     FROM events ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
+     ORDER BY id DESC LIMIT $${params.length}`,
+    params,
+  )
+  res.json(rows.rows)
+})
+
+api.use((_req, res) => res.status(404).json({ message: 'Not found' }))
+
+// Express 5 passes rejected promises from async handlers here.
+api.use((err, _req, res, _next) => {
+  console.error(err)
+  res.status(500).json({ message: err.message ?? 'Internal error' })
+})
