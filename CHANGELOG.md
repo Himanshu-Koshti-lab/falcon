@@ -1,6 +1,9 @@
 # Changelog
 
-## 0.2.0 — 2026-12-12
+## 1.0.0 — 2026-12-13
+
+First major release: Falcon runs in kind with its database delivered by a pgaas-agent sidecar.
+
 
 - **pgaas-agent is a sidecar in Falcon's pod** instead of a Deployment of its own: one pod (`2/2`) per Falcon. Only
   the agent container gets a Kubernetes token. The Service `falcon-pgaas-agent` keeps its name, so the PGaas registry
