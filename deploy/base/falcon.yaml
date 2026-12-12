@@ -72,7 +72,7 @@ spec:
             capabilities: {drop: [ALL]}
       containers:
         - name: falcon
-          image: falcon:0.1.0                # the release version: bumped with server/package.json
+          image: falcon:1.0.0                # the release version: bumped with server/package.json
           imagePullPolicy: IfNotPresent      # loaded into kind by `make deploy`, not pulled from a registry
           ports:
             - name: http
