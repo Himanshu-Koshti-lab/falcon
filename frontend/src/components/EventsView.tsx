@@ -96,7 +96,9 @@ export default function EventsView() {
                     <Fragment key={x.id}>
                       <tr className={`row ${open === x.id ? 'open' : ''}`} onClick={() => setOpen(open === x.id ? null : x.id)}>
                         <td className="when">{time(x.receivedAt)}</td>
-                        <td className="pan">{typeof d.cardNumber === 'string' ? d.cardNumber : <span className="faint">—</span>}</td>
+                        <td className="pan">
+                          {typeof d.cardNumber === 'string' ? d.cardNumber : typeof d.cardLast4 === 'string' ? `•••• ${d.cardLast4}` : <span className="faint">—</span>}
+                        </td>
                         <td className="ellip">{typeof d.merchant === 'string' ? d.merchant : <span className="faint">—</span>}</td>
                         <td className="num mono-num">{typeof d.amount === 'number' ? money(d.amount, typeof d.currency === 'string' ? d.currency : null) : '—'}</td>
                         <td className="json-cell hide-narrow">{preview(x.data)}</td>

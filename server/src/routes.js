@@ -30,12 +30,24 @@ api.get('/status', async (_req, res) => {
     ers: {
       url: config.ersUrl,
       keyConfigured: Boolean(config.ersKey),
-      registration: r && { id: r.registration, app: r.app, event: r.event, topic: r.topic, version: r.version, direction: r.direction, fields: r.fields },
+      registration: r && {
+        id: r.registration,
+        app: r.app,
+        event: r.event,
+        topic: r.topic,
+        version: r.version,
+        direction: r.direction,
+        delivery: r.delivery,
+        consumerGroup: r.consumerGroup,
+        bootstrapServers: config.kafkaBrokers || r.bootstrapServers,
+        fields: r.fields,
+      },
     },
     consumer: {
       state: consumer.state,
       received: consumer.received,
-      lastPollAt: consumer.lastPollAt,
+      lastCheckAt: consumer.lastCheckAt,
+      lag: consumer.lag,
       lastEventAt: consumer.lastEventAt,
       error: consumer.error,
       errorAt: consumer.errorAt,
@@ -59,23 +71,27 @@ api.get('/stats', async (req, res) => {
   const minutes = Number(req.query.minutes ?? 60)
   const bucket = WINDOWS[minutes]
   if (!bucket) return res.status(400).json({ message: `minutes must be one of ${Object.keys(WINDOWS).join(', ')}` })
-  const since = `now() - make_interval(mins => ${minutes})`
+  // Only the event Falcon is registered for now: rows from an earlier registration stay, but are not mixed in.
+  const event = consumer.registration?.event ?? null
+  const since = `now() - make_interval(mins => ${minutes}) AND ($2::text IS NULL OR event = $2)`
+  const ev = [event]
   const [totals, timeline, merchants, currencies, producers] = await Promise.all([
     pool.query(`SELECT count(*) AS total, count(*) FILTER (WHERE malformed) AS malformed,
-                       count(DISTINCT data->>'cardNumber') AS cards, max(received_at) AS last_at
-                FROM events WHERE received_at > ${since}`),
+                       count(DISTINCT coalesce(data->>'cardLast4', right(data->>'cardNumber', 4))) AS cards,
+                       max(received_at) AS last_at
+                FROM events WHERE received_at > ${since.replaceAll('$2', '$1')}`, ev),
     pool.query(
       `SELECT to_timestamp(floor(extract(epoch FROM received_at) / ($1 * 60)) * $1 * 60) AS at, count(*) AS n
        FROM events WHERE received_at > ${since} GROUP BY 1 ORDER BY 1`,
-      [bucket],
+      [bucket, event],
     ),
     pool.query(`SELECT data->>'merchant' AS name, count(*) AS n FROM events
-                WHERE received_at > ${since} AND data ? 'merchant' GROUP BY 1 ORDER BY n DESC, name LIMIT 8`),
+                WHERE received_at > ${since.replaceAll('$2', '$1')} AND data ? 'merchant' GROUP BY 1 ORDER BY n DESC, name LIMIT 8`, ev),
     pool.query(`SELECT data->>'currency' AS currency, count(*) AS n,
                        sum(CASE WHEN jsonb_typeof(data->'amount') = 'number' THEN (data->>'amount')::numeric END) AS amount
-                FROM events WHERE received_at > ${since} AND data ? 'amount' GROUP BY 1 ORDER BY n DESC LIMIT 6`),
+                FROM events WHERE received_at > ${since.replaceAll('$2', '$1')} AND data ? 'amount' GROUP BY 1 ORDER BY n DESC LIMIT 6`, ev),
     pool.query(`SELECT coalesce(producer, '(not via ERS)') AS name, count(*) AS n FROM events
-                WHERE received_at > ${since} GROUP BY 1 ORDER BY n DESC LIMIT 6`),
+                WHERE received_at > ${since.replaceAll('$2', '$1')} GROUP BY 1 ORDER BY n DESC LIMIT 6`, ev),
   ])
   const t = totals.rows[0]
   // Every bucket of the window, empty ones included, so the chart has no gaps.
@@ -106,6 +122,10 @@ api.get('/events', async (req, res) => {
   const q = typeof req.query.q === 'string' ? req.query.q.trim() : ''
   const where = []
   const params = []
+  if (consumer.registration?.event) {
+    params.push(consumer.registration.event)
+    where.push(`event = $${params.length}`)
+  }
   if (before) {
     params.push(before)
     where.push(`id < $${params.length}`)

@@ -1,5 +1,30 @@
 # Changelog
 
+## Unreleased
+
+Falcon reads EDS's approved swipes straight from Kafka; ERS grants the access.
+
+### Breaking
+- **Kafka direct instead of ERS's event API.** Falcon needs an ERS **CONSUMER** registration with delivery
+  **Kafka direct**, for `card-swipe-approved` v1 (what EDS publishes for every swipe it approves). It reads the
+  topic, group and fields from `GET /api/v1/registration` at start-up and every minute (`FALCON_ERS_CHECK_MS`), and
+  reads Kafka with KafkaJS; an ERS-API registration is refused. `FALCON_POLL_MAX` and `FALCON_POLL_WAIT_MS` are
+  gone; `FALCON_KAFKA_BROKERS` overrides the brokers ERS hands out, for local runs.
+
+### Changed
+- **Commit after store.** Each batch is stored before its offsets are committed; with the database down the batch
+  is retried (1 s doubling to 30 s), the sidebar shows *waiting for database*. Before, ERS committed on hand-out, so
+  a batch Falcon failed to store was lost.
+- **Stored once by swipeId** as well as by Kafka position (migration 003), since EDS may publish a swipe again.
+- **Only approved fields are kept**: Falcon drops the rest of each record itself.
+- 401 from ERS (revoked, key replaced) stops reading at the next check-in; the sidebar says *revoked in ERS*.
+- The dashboard and the events list show the event Falcon is registered for now; cards count `cardLast4`; the
+  sidebar and registration page show the consumer group and lag.
+
+### Fixed
+- **Falcon crashed when the database closed an idle connection** (restart, outage): the pool had no error listener,
+  so Node exited. It now logs and reconnects.
+
 ## 2.0.0 — 2026-12-13
 
 Major release: Falcon now needs a sign-in.

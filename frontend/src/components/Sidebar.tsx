@@ -35,13 +35,15 @@ function initiallyCollapsed() {
 
 export function consumerTone(s: Status | null, error: string | null) {
   if (!s) return error ? 'bad' : 'none'
-  return { RUNNING: 'ok', PAUSED: 'warn', STARTING: 'warn', NO_KEY: 'idle', ERROR: 'bad' }[s.consumer.state] ?? 'none'
+  return { RUNNING: 'ok', PAUSED: 'warn', STARTING: 'warn', WAITING_DB: 'bad', REVOKED: 'bad', NO_KEY: 'idle', ERROR: 'bad' }[s.consumer.state] ?? 'none'
 }
 
 export const STATE_LABEL: Record<Status['consumer']['state'], string> = {
   RUNNING: 'consuming',
   PAUSED: 'paused',
   STARTING: 'starting',
+  WAITING_DB: 'waiting for database',
+  REVOKED: 'revoked in ERS',
   NO_KEY: 'no ERS key',
   ERROR: 'error',
 }
@@ -130,6 +132,12 @@ export default function Sidebar({
             <span className="k">received</span>
             <span className="v" title="Since Falcon started">
               {count(c?.received)}
+            </span>
+          </div>
+          <div className="row">
+            <span className="k">lag</span>
+            <span className="v" title="Records on the topic Falcon's group has not committed yet">
+              {c?.lag == null ? '—' : count(c.lag)}
             </span>
           </div>
           <div className="row">

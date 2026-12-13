@@ -6,6 +6,9 @@ import { config } from './config.js'
 pg.types.setTypeParser(pg.types.builtins.INT8, (v) => Number(v))
 
 export const pool = new pg.Pool({ connectionString: config.databaseUrl, max: 5 })
+// An idle connection the database closes (restart, outage, failover) is reported here. Without a listener Node treats
+// it as an unhandled error and the whole process exits; the pool simply opens a new connection next time.
+pool.on('error', (e) => console.error(`database: idle connection lost: ${e.message}`))
 
 const MIGRATIONS = new URL('../migrations/', import.meta.url)
 // Any constant: two Falcon pods starting at once take turns instead of both creating the tables.
@@ -40,7 +43,7 @@ export async function migrate() {
   }
 }
 
-/** Stores a batch from ERS. Returns how many were new (a redelivered record is skipped). */
+/** Stores a batch from Kafka. Returns how many were new (a redelivered record, or a swipeId seen before, is skipped). */
 export async function saveEvents(event, records) {
   if (records.length === 0) return 0
   const values = []
@@ -53,7 +56,7 @@ export async function saveEvents(event, records) {
   const res = await pool.query(
     `INSERT INTO events (event, version, producer, kafka_partition, kafka_offset, event_time, malformed, data)
      VALUES ${values.join(', ')}
-     ON CONFLICT (event, kafka_partition, kafka_offset) DO NOTHING`,
+     ON CONFLICT DO NOTHING`,
     params,
   )
   return res.rowCount ?? 0

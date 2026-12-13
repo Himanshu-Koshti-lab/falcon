@@ -57,8 +57,9 @@ const server = app.listen(config.port, () => {
 })
 
 for (const signal of ['SIGTERM', 'SIGINT']) {
-  process.on(signal, () => {
-    stopConsumer()
+  process.on(signal, async () => {
+    // Leave the Kafka group cleanly, so its partitions go to another member at once.
+    await stopConsumer()
     server.close(() => pool.end().then(() => process.exit(0)))
     setTimeout(() => process.exit(0), 5000).unref()
   })
