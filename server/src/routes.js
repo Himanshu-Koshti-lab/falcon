@@ -1,16 +1,15 @@
-import { Router } from 'express'
+import express, { Router } from 'express'
 import { config } from './config.js'
 import { consumer, setPaused } from './consumer.js'
 import { pool } from './db.js'
+import { HttpError, authApi, guard } from './auth.js'
 
 export const api = Router()
 
-// Changes need a custom header: a browser on another site cannot send one without a CORS preflight, which
-// Falcon never answers, so a page elsewhere cannot pause the consumer.
-api.use((req, res, next) => {
-  if (req.method !== 'GET' && req.get('X-Falcon') !== '1') return res.status(403).json({ message: 'Missing X-Falcon header' })
-  next()
-})
+// Sign-in and roles (auth.js): every /api call passes the guard; /api/auth and /api/users are its own routes.
+api.use(express.json({ limit: '16kb' }))
+api.use(guard)
+api.use(authApi)
 
 const WINDOWS = { 15: 1, 60: 1, 360: 5, 1440: 15 } // window minutes → bucket minutes
 
@@ -126,6 +125,9 @@ api.use((_req, res) => res.status(404).json({ message: 'Not found' }))
 
 // Express 5 passes rejected promises from async handlers here.
 api.use((err, _req, res, _next) => {
+  if (err instanceof HttpError) return res.status(err.status).json({ message: err.message })
+  // express.json(): a body that is not JSON or is too big.
+  if (err.status >= 400 && err.status < 500 && err.expose) return res.status(err.status).json({ message: err.message })
   console.error(err)
   res.status(500).json({ message: err.message ?? 'Internal error' })
 })

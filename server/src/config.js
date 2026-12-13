@@ -22,5 +22,21 @@ export const config = {
   retryMs: int('FALCON_RETRY_MS', 5000),
   // Fields the registration marks sensitive are masked before they are stored. Off only for local experiments.
   maskSensitive: (process.env.FALCON_MASK_SENSITIVE ?? 'true') !== 'false',
-  publicDir: process.env.FALCON_PUBLIC_DIR ?? new URL('../../frontend/dist', import.meta.url).pathname,
+  auth: {
+    // Logins created at start-up when that username does not exist yet: the admin and, optionally, a viewer
+    // (read-only). With no logins at all and no FALCON_ADMIN_PASSWORD, Falcon refuses to start.
+    adminUsername: process.env.FALCON_ADMIN_USERNAME || 'admin',
+    adminPassword: process.env.FALCON_ADMIN_PASSWORD ?? '',
+    viewerUsername: process.env.FALCON_VIEWER_USERNAME || 'viewer',
+    viewerPassword: process.env.FALCON_VIEWER_PASSWORD ?? '',
+    // A session ends after this long without requests, or this long after sign-in, whichever comes first.
+    sessionIdleMinutes: int('FALCON_SESSION_IDLE_MINUTES', 60),
+    sessionMaxHours: int('FALCON_SESSION_MAX_HOURS', 12),
+    // Mark the session cookie Secure. Turn on when Falcon is served over HTTPS behind a proxy.
+    secureCookie: process.env.FALCON_SECURE_COOKIE === 'true',
+    // DEVELOPMENT ONLY: the sign-in page lists the seeded admin and viewer with their passwords (while those still
+    // match) for one-click sign-in. Never where others can reach Falcon.
+    devLogin: process.env.FALCON_DEV_LOGIN === 'true',
+  },
+  publicDir:process.env.FALCON_PUBLIC_DIR ?? new URL('../../frontend/dist', import.meta.url).pathname,
 }

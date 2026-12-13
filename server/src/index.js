@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import express from 'express'
 import { config } from './config.js'
 import { startConsumer, stopConsumer } from './consumer.js'
+import { seedUsers } from './auth.js'
 import { migrate, pool } from './db.js'
 import { api } from './routes.js'
 
@@ -22,6 +23,8 @@ for (let attempt = 1; ; attempt++) {
   }
 }
 
+await seedUsers()
+
 const app = express()
 app.disable('x-powered-by')
 app.use((_req, res, next) => {
@@ -40,7 +43,7 @@ app.get('/readyz', async (_req, res) => {
   }
 })
 
-app.use('/api', express.json({ limit: '16kb' }), api)
+app.use('/api', api)
 
 // The built UI (make build, or the Docker image). In development Vite serves it on :5177 instead.
 if (existsSync(config.publicDir)) {

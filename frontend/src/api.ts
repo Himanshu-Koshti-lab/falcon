@@ -51,18 +51,118 @@ export interface EventRow {
   data: Record<string, unknown> | null
 }
 
-async function call<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`/api${path}`, { ...init, headers: { Accept: 'application/json', 'X-Falcon': '1', ...init?.headers } })
-  const text = await res.text()
-  let body: unknown = null
-  try {
-    body = text ? JSON.parse(text) : null
-  } catch {
-    // not JSON (a proxy error page): use the status line below
+/** Fired when the API says the session is gone; the app then shows the sign-in page. */
+export const SIGNED_OUT = 'falcon:signed-out'
+
+/** The double-submit CSRF token: the server sets the XSRF-TOKEN cookie, every change echoes it back. */
+async function csrfToken(): Promise<string> {
+  const read = () => document.cookie.split('; ').find((c) => c.startsWith('XSRF-TOKEN='))?.slice('XSRF-TOKEN='.length)
+  let token = read()
+  if (!token) {
+    await fetch('/api/auth/csrf', { cache: 'no-store' })
+    token = read()
   }
-  if (!res.ok) throw new Error((body as { message?: string } | null)?.message ?? `${res.status} ${res.statusText}`)
-  return body as T
+  return decodeURIComponent(token ?? '')
 }
+
+/** Calls the API. Changes carry the CSRF header; a 401 outside /api/auth signs the UI out. */
+async function request<T>(method: string, path: string, json?: unknown): Promise<T> {
+  const headers: Record<string, string> = {}
+  if (json !== undefined) headers['Content-Type'] = 'application/json'
+  if (method !== 'GET') headers['X-XSRF-TOKEN'] = await csrfToken()
+  const res = await fetch(path, { method, headers, cache: 'no-store', body: json === undefined ? undefined : JSON.stringify(json) })
+  if (!res.ok) {
+    if (res.status === 401 && !path.startsWith('/api/auth/')) window.dispatchEvent(new Event(SIGNED_OUT))
+    let msg = `${res.status} ${res.statusText}`
+    try {
+      const body = await res.json()
+      if (body?.message) msg = body.message
+    } catch {
+      /* not JSON */
+    }
+    throw new Error(msg)
+  }
+  return (res.status === 204 || res.status === 201 ? null : await res.json()) as T
+}
+
+/**
+ * Fetches a fresh single-use nonce and Falcon's RSA public key from /api/auth/challenge and returns an encrypter for
+ * `nonce + "\n" + password` (RSA-OAEP, SHA-256). Requests then carry only ciphertext, which only Falcon can decrypt and
+ * which can't be replayed. Passwords never leave the browser in plain text.
+ */
+async function challenge(): Promise<(password: string) => Promise<string>> {
+  if (!window.crypto?.subtle) {
+    throw new Error('Secure sign-in needs HTTPS (or localhost): the browser disables Web Crypto on plain HTTP.')
+  }
+  const { publicKey, nonce } = await request<{ publicKey: string; nonce: string }>('GET', '/api/auth/challenge')
+  const key = await crypto.subtle.importKey(
+    'spki',
+    Uint8Array.from(atob(publicKey), (c) => c.charCodeAt(0)),
+    { name: 'RSA-OAEP', hash: 'SHA-256' },
+    false,
+    ['encrypt'],
+  )
+  return async (password: string) => {
+    const cipher = await crypto.subtle.encrypt({ name: 'RSA-OAEP' }, key, new TextEncoder().encode(`${nonce}\n${password}`))
+    // Base64 only makes the ciphertext fit in JSON; it hides nothing by itself.
+    let bin = ''
+    for (const b of new Uint8Array(cipher)) bin += String.fromCharCode(b)
+    return btoa(bin)
+  }
+}
+
+export type Role = 'viewer' | 'admin'
+
+export interface Me {
+  username: string
+  role: Role
+}
+
+export interface User {
+  username: string
+  role: Role
+  createdAt: string
+  locked: boolean
+}
+
+/** Development only (FALCON_DEV_LOGIN): logins offered on the sign-in page. */
+export interface DevAccount {
+  username: string
+  role: Role
+  password: string
+}
+
+export const auth = {
+  me: () => request<Me>('GET', '/api/auth/me'),
+  login: async (username: string, password: string) => {
+    const encrypt = await challenge()
+    return request<Me>('POST', '/api/auth/login', { username, credential: await encrypt(password) })
+  },
+  logout: () => request<void>('POST', '/api/auth/logout'),
+  /** Both passwords are encrypted under the same single-use nonce; the request holds only ciphertext. */
+  changePassword: async (current: string, next: string) => {
+    const encrypt = await challenge()
+    return request<void>('POST', '/api/auth/password', { current: await encrypt(current), next: await encrypt(next) })
+  },
+  /** [] when dev login is off (the server answers 404). */
+  devAccounts: () => request<DevAccount[]>('GET', '/api/auth/dev-accounts').catch(() => [] as DevAccount[]),
+}
+
+export const users = {
+  list: () => request<User[]>('GET', '/api/users'),
+  create: async (username: string, password: string, role: Role) => {
+    const encrypt = await challenge()
+    return request<void>('POST', '/api/users', { username, credential: await encrypt(password), role })
+  },
+  setPassword: async (username: string, password: string) => {
+    const encrypt = await challenge()
+    return request<void>('PUT', `/api/users/${encodeURIComponent(username)}/password`, { credential: await encrypt(password) })
+  },
+  setRole: (username: string, role: Role) => request<void>('PUT', `/api/users/${encodeURIComponent(username)}/role`, { role }),
+  remove: (username: string) => request<void>('DELETE', `/api/users/${encodeURIComponent(username)}`),
+}
+
+const call = <T>(path: string, init?: { method: string }) => request<T>(init?.method ?? 'GET', `/api${path}`)
 
 export const api = {
   status: () => call<Status>('/status'),

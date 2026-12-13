@@ -1,17 +1,23 @@
 import { useEffect, useState } from 'react'
-import type { Status } from '../api'
+import type { Me, Status } from '../api'
 import { ago, count } from '../format'
 import { ThemeSwitch, ThemeToggle } from '../theme'
 
-export type View = 'dashboard' | 'events' | 'registration'
+export type View = 'dashboard' | 'events' | 'registration' | 'users' | 'account'
 
 export const TITLES: Record<View, string> = {
   dashboard: 'Dashboard',
   events: 'Events',
   registration: 'ERS registration',
+  users: 'Users',
+  account: 'Change password',
 }
 
-const NAV: { id: View; glyph: string; hint: string }[] = [
+type NavItem = { id: View; glyph: string; hint: string }
+
+const ADMIN_NAV: NavItem[] = [{ id: 'users', glyph: '⚇', hint: 'Logins and roles' }]
+
+const NAV: NavItem[] = [
   { id: 'dashboard', glyph: '◰', hint: 'Events received over time, merchants, amounts' },
   { id: 'events', glyph: '≡', hint: 'Every event received from ERS, newest first' },
   { id: 'registration', glyph: '⚿', hint: 'What Falcon may read: the ERS registration and its fields' },
@@ -40,8 +46,23 @@ export const STATE_LABEL: Record<Status['consumer']['state'], string> = {
   ERROR: 'error',
 }
 
-/** Left rail: brand, views, the consumer's state, theme. Collapses to icons (button or the [ key). */
-export default function Sidebar({ view, onView, status, statusError }: { view: View; onView: (v: View) => void; status: Status | null; statusError: string | null }) {
+/** Left rail: brand, views, the consumer's state, the signed-in session, theme. Collapses to icons (button or the [ key). */
+export default function Sidebar({
+  view,
+  onView,
+  status,
+  statusError,
+  me,
+  onSignOut,
+}: {
+  view: View
+  onView: (v: View) => void
+  status: Status | null
+  statusError: string | null
+  me: Me
+  onSignOut: () => void
+}) {
+  const admin = me.role === 'admin'
   const [collapsed, setCollapsed] = useState(initiallyCollapsed)
   const toggle = () =>
     setCollapsed((c) => {
@@ -78,19 +99,24 @@ export default function Sidebar({ view, onView, status, statusError }: { view: V
       </div>
 
       <div className="sb-groups">
-        <div className="sb-group">
-          <div className="sb-section">
-            <span>Views</span>
+        {[
+          { label: 'Views', items: NAV },
+          ...(admin ? [{ label: 'Admin', items: ADMIN_NAV }] : []),
+        ].map((g) => (
+          <div key={g.label} className="sb-group">
+            <div className="sb-section">
+              <span>{g.label}</span>
+            </div>
+            <nav className="sb-nav" aria-label={g.label}>
+              {g.items.map((n) => (
+                <button key={n.id} className={`nav-item ${view === n.id ? 'active' : ''}`} onClick={() => onView(n.id)} title={collapsed ? TITLES[n.id] : n.hint} aria-label={TITLES[n.id]}>
+                  <span className="nav-glyph">{n.glyph}</span>
+                  <span className="nav-label">{TITLES[n.id]}</span>
+                </button>
+              ))}
+            </nav>
           </div>
-          <nav className="sb-nav" aria-label="Views">
-            {NAV.map((n) => (
-              <button key={n.id} className={`nav-item ${view === n.id ? 'active' : ''}`} onClick={() => onView(n.id)} title={collapsed ? TITLES[n.id] : n.hint} aria-label={TITLES[n.id]}>
-                <span className="nav-glyph">{n.glyph}</span>
-                <span className="nav-label">{TITLES[n.id]}</span>
-              </button>
-            ))}
-          </nav>
-        </div>
+        ))}
       </div>
 
       <div className="sb-foot">
@@ -111,7 +137,25 @@ export default function Sidebar({ view, onView, status, statusError }: { view: V
             <span className="v">{ago(c?.lastEventAt ?? null)}</span>
           </div>
         </div>
+        <div className="sb-user" title={collapsed ? `${me.username} (${me.role})` : undefined}>
+          <span className="avatar">{me.username.slice(0, 1).toUpperCase()}</span>
+          <div className="sb-user-main">
+            <div className="sb-user-name">
+              {me.username}
+              <span className={`tag role ${admin ? 'accent' : ''}`}>{me.role}</span>
+            </div>
+            <div className="sb-user-cap">{admin ? 'Full access & logins' : 'Read-only access'}</div>
+          </div>
+        </div>
         {collapsed ? <ThemeToggle /> : <ThemeSwitch />}
+        <div className="sb-actions">
+          <button className={view === 'account' ? 'active' : ''} onClick={() => onView('account')}>
+            Password
+          </button>
+          <button className="sb-signout" onClick={onSignOut}>
+            Sign out
+          </button>
+        </div>
       </div>
     </aside>
   )

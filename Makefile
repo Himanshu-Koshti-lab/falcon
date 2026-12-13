@@ -15,9 +15,11 @@ install:
 ## ERS: the kind port-forward (`make port-forward` in the ERS repo, localhost:8198) and your key in ERS_KEY:
 ##   ERS_KEY=ers_… make backend
 ERS_URL ?= http://localhost:8198
+## Development logins, shown on the sign-in page for one-click sign-in (FALCON_DEV_LOGIN). Created on first start.
+DEV_LOGINS ?= FALCON_DEV_LOGIN=true FALCON_ADMIN_PASSWORD=admin-dev-password FALCON_VIEWER_PASSWORD=viewer-dev-password
 
 backend:
-	source scripts/pgaas-db.sh && cd server && ERS_URL=$(ERS_URL) npm run dev
+	source scripts/pgaas-db.sh && cd server && ERS_URL=$(ERS_URL) $(DEV_LOGINS) npm run dev
 
 frontend:
 	cd frontend && npm install && npm run dev
@@ -28,7 +30,7 @@ build:
 	cd server && npm ci
 
 run: build
-	source scripts/pgaas-db.sh && cd server && ERS_URL=$(ERS_URL) npm start
+	source scripts/pgaas-db.sh && cd server && ERS_URL=$(ERS_URL) $(DEV_LOGINS) npm start
 
 ## Server unit tests and the UI type check + lint
 test:

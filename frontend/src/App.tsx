@@ -1,19 +1,74 @@
-import { useState } from 'react'
-import { api } from './api'
+import { useCallback, useEffect, useState } from 'react'
+import { api, auth, SIGNED_OUT, type Me } from './api'
 import DashboardView from './components/DashboardView'
 import EventsView from './components/EventsView'
+import Login from './components/Login'
 import RegistrationView from './components/RegistrationView'
 import Sidebar, { STATE_LABEL, TITLES, consumerTone, type View } from './components/Sidebar'
+import { AccountView, UsersView } from './components/UsersView'
+import { Toast, type Notify } from './components/ui'
 import { errorText } from './format'
 import { readQuery, usePoll, writeQuery } from './hooks'
 
-function initialView(): View {
+function initialView(admin: boolean): View {
   const v = readQuery('view')
-  return v === 'events' || v === 'registration' ? v : 'dashboard'
+  if (v === 'users') return admin ? v : 'dashboard'
+  return v === 'events' || v === 'registration' || v === 'account' ? v : 'dashboard'
 }
 
+/** Sign-in gate, as in EDS and PGaas: the console is only rendered for a signed-in user. */
 export default function App() {
-  const [view, setViewState] = useState<View>(initialView)
+  // undefined: still asking the server; null: signed out.
+  const [me, setMe] = useState<Me | null | undefined>(undefined)
+  const [notice, setNotice] = useState<string>()
+
+  useEffect(() => {
+    auth.me().then(setMe).catch(() => setMe(null))
+    const signedOut = () => {
+      setMe(null)
+      setNotice('Your session ended. Please sign in again.')
+    }
+    window.addEventListener(SIGNED_OUT, signedOut)
+    return () => window.removeEventListener(SIGNED_OUT, signedOut)
+  }, [])
+
+  if (me === undefined)
+    return (
+      <div className="login-screen">
+        <p className="muted">
+          connecting<span className="cursor" />
+        </p>
+      </div>
+    )
+  if (me === null)
+    return (
+      <Login
+        notice={notice}
+        onLogin={(m) => {
+          setNotice(undefined)
+          setMe(m)
+        }}
+      />
+    )
+  return (
+    <Console
+      key={me.username}
+      me={me}
+      onSignOut={() => {
+        void auth.logout().finally(() => {
+          setNotice(undefined)
+          setMe(null)
+        })
+      }}
+    />
+  )
+}
+
+function Console({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
+  const admin = me.role === 'admin'
+  const [view, setViewState] = useState<View>(() => initialView(admin))
+  const [toast, setToast] = useState<{ message: string; tone: 'ok' | 'bad' } | null>(null)
+  const notify: Notify = useCallback((message, tone = 'ok') => setToast({ message, tone }), [])
   const status = usePoll(api.status, [], 2000)
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
@@ -42,7 +97,7 @@ export default function App() {
 
   return (
     <div className="shell">
-      <Sidebar view={view} onView={setView} status={s} statusError={status.error} />
+      <Sidebar view={view} onView={setView} status={s} statusError={status.error} me={me} onSignOut={onSignOut} />
       <main className="workspace">
         <header className="topbar">
           <div className="crumbs">
@@ -67,7 +122,7 @@ export default function App() {
                 <span className={`dot ${consumerTone(s, null)}`} />
                 {STATE_LABEL[c.state]}
               </span>
-              {c.state !== 'NO_KEY' && (
+              {c.state !== 'NO_KEY' && admin && (
                 <button onClick={toggleConsumer} disabled={busy} title="Pause stops asking ERS; events wait in Falcon's ERS consumer group until resumed">
                   {c.state === 'PAUSED' ? '▶ Resume' : '❚❚ Pause'}
                 </button>
@@ -92,7 +147,10 @@ export default function App() {
         {view === 'dashboard' && <DashboardView openEvents={() => setView('events')} />}
         {view === 'events' && <EventsView />}
         {view === 'registration' && <RegistrationView status={s} />}
+        {view === 'users' && admin && <UsersView me={me} notify={notify} />}
+        {view === 'account' && <AccountView me={me} />}
       </main>
+      {toast && <Toast message={toast.message} tone={toast.tone} onClose={() => setToast(null)} />}
     </div>
   )
 }

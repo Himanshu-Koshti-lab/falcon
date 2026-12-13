@@ -83,6 +83,8 @@ spec:
             # ERS_KEY, the access key of Falcon's ERS registration (`make ers-key`). Optional: without it Falcon
             # runs and says so, but reads nothing.
             - secretRef: {name: falcon-ers-key, optional: true}
+            # FALCON_ADMIN_PASSWORD / FALCON_VIEWER_PASSWORD for the first logins (the overlay makes this Secret).
+            - secretRef: {name: falcon-logins}
           env:
             - {name: ERS_URL, value: ERS}   # set by the overlay
           readinessProbe:
