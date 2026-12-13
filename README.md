@@ -1,14 +1,17 @@
 # Falcon
 
-A small card-swipe consumer. Falcon reads the `card-swipe` events that [EDS](https://github.com/Himanshu-Koshti-lab/event-data-service)
-validates, **through [ERS](https://github.com/Himanshu-Koshti-lab/event-register-service)** (never from Kafka directly): it holds an
-approved ERS consumer registration, gets only the fields it was approved for, masks the sensitive ones and stores
-every event in its own PostgreSQL database from [PGaas](https://github.com/Himanshu-Koshti-lab/PGaas). A React UI
-shows what arrived: events over time, top merchants, amounts, producers and every event.
+A small card-swipe consumer at the end of a chain: [EDS](https://github.com/Himanshu-Koshti-lab/event-data-service)
+validates every swipe and publishes the ones it approves to `card-swipes-approved`, and Falcon reads them **straight
+from Kafka**, with the access [ERS](https://github.com/Himanshu-Koshti-lab/event-register-service) granted: an approved
+consumer registration names the topic, the consumer group and the fields Falcon may keep. Falcon masks the sensitive
+ones, stores every swipe once in its own PostgreSQL database from [PGaas](https://github.com/Himanshu-Koshti-lab/PGaas),
+and commits to Kafka only after it stored them, so a database outage or a crash loses nothing. A React UI shows what
+arrived: swipes over time, top merchants, amounts, producers and every swipe.
 
 ```
-EDS generator ──► Kafka card-swipes ──► ERS (key, fields, group ers.falcon.<id>) ──► Falcon ──► PostgreSQL (PGaas)
-                                                                                      └──► React UI
+generator ──► card-swipes ──► EDS (validate) ──► card-swipes-approved ──► Falcon ──► PostgreSQL (PGaas)
+                                   ┆                                        ┆   └──► React UI
+                                   └──── ERS: may publish / may read ───────┘   (asked every minute, never per event)
 ```
 
 Stack: Node + Express 5, `pg`, React 19 + Vite, the same design system as EDS, ERS, Hawkeye and Red Skull (sky accent).

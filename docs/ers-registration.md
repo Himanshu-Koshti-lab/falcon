@@ -1,33 +1,49 @@
 # Getting Falcon its ERS access key
 
-Falcon reads `card-swipe` only through ERS, with the key of an approved **CONSUMER** registration. Without one it
-runs, says "no ERS key" and reads nothing.
+Falcon reads the swipes EDS approved, `card-swipe-approved` on topic `card-swipes-approved`, **straight from Kafka**.
+ERS decides whether it may: Falcon needs the key of an approved **CONSUMER** registration with delivery
+**Kafka direct**. Without one it runs, says "no ERS key" and reads nothing.
 
 1. Open ERS (kind: `make port-forward` in the ERS repo, http://localhost:8198) and sign in.
-2. **Request access**: application `falcon`, event `card-swipe`, a version (v1 is what EDS's generator writes; v2
-   adds `holderName` and `cardNetwork`), direction **CONSUMER**, the fields Falcon shows
-   (`cardNumber`, `merchant`, `amount`, `currency`, plus any others you want to see) and a purpose.
+2. **Request access**: application `falcon-application`, event `card-swipe-approved` v1, *It will* **Consume**,
+   *Through* **Kafka direct**, the fields Falcon shows (`swipeId`, `cardLast4`, `merchant`, `amount`, `currency`,
+   plus any others you want to see) and a purpose. Keep `swipeId`: Falcon stores each swipe once by it.
 3. An ERS **admin approves** it.
 4. On the registration, **issue the key**. ERS shows it once (`ers_…`); it stores only a hash.
 5. Give it to Falcon:
    - kind: `make ers-key` (asks for it without echoing, saves the Secret `falcon-ers-key`, restarts Falcon)
-   - local: `ERS_KEY=ers_… make backend`
+   - local: `ERS_KEY=ers_… FALCON_KAFKA_BROKERS=localhost:19092 make backend` (the Kafka address ERS hands out in
+     kind only works inside the cluster)
 
-ERS then keeps a consumer group `ers.falcon.<registration id>` and hands each event out once. Falcon in kind and a
-local Falcon with the same key share that stream (each event goes to one of them), and both write to the same
-database, so nothing is missed.
+## How it reads
+
+- At start-up and every minute Falcon calls ERS `GET /api/v1/registration`. The answer names the Kafka bootstrap
+  servers, the topic, the consumer group (`ers.falcon-application.<registration id>`) and the approved fields. ERS
+  is never called per event.
+- Falcon reads the topic with KafkaJS in that group. Each batch is cut down to the approved fields, sensitive ones
+  masked, stored, and **only then committed**. ERS shows the group's members and lag on the registration.
+- Falcon in kind and a local Falcon with the same key are two members of the same group: each partition goes to
+  one of them, and both write to the same database.
 
 ## What Falcon does with the fields
 
+- Only the approved fields are stored; anything else in the record is dropped.
 - Fields the registration marks **sensitive** are masked before they are stored: numbers keep their last 4 digits
   (`•••• 1111`), text keeps the initials (`A. V. •••`). `FALCON_MASK_SENSITIVE=false` turns this off.
-- The dashboard uses `merchant`, `amount` and `currency` when they are part of the registration; without them those
-  panels stay empty.
+- The dashboard uses `cardLast4` (or `cardNumber`), `merchant`, `amount` and `currency` when they are part of the
+  registration; without them those panels stay empty. It shows only the event Falcon is registered for now.
+
+## Nothing is lost
+
+- **Database down:** the batch is retried (1 s doubling to 30 s) without committing; the sidebar says *waiting for
+  database*. Kafka keeps the records, so they are all stored once the database is back.
+- **Falcon restarts or crashes:** what was not committed is read again; the events table is unique on the Kafka
+  position and on `swipeId`, so nothing is stored twice.
 
 ## When it stops
 
-| ERS answer | Meaning | What to do |
+| State | Meaning | What to do |
 |---|---|---|
-| 401 | The key is unknown, replaced or revoked | Issue a new key in ERS, then `make ers-key` |
-| 403 | The key is not a CONSUMER registration | Request a CONSUMER registration |
-| 503 | ERS's consumer for the registration is not running (just approved, or Kafka is down) | Wait; Falcon retries every 5 s |
+| revoked in ERS | ERS answered 401: the key is unknown, replaced or the registration revoked. Falcon left the group | Request access again, issue a key, `make ers-key` |
+| error: … DIRECT CONSUMER | The key is for an ERS-API or producer registration | Request a CONSUMER registration through Kafka direct |
+| error: ERS unreachable | ERS did not answer | Nothing: Falcon keeps reading with the last approval and asks again |

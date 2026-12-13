@@ -11,12 +11,26 @@ export interface Status {
   ers: {
     url: string
     keyConfigured: boolean
-    registration: { id: number; app: string; event: string; topic: string; version: number; direction: string; fields: Field[] } | null
+    registration: {
+      id: number
+      app: string
+      event: string
+      topic: string
+      version: number
+      direction: string
+      delivery: 'ERS' | 'DIRECT'
+      consumerGroup: string | null
+      bootstrapServers: string | null
+      fields: Field[]
+    } | null
   }
   consumer: {
-    state: 'NO_KEY' | 'STARTING' | 'RUNNING' | 'PAUSED' | 'ERROR'
+    state: 'NO_KEY' | 'STARTING' | 'RUNNING' | 'PAUSED' | 'WAITING_DB' | 'REVOKED' | 'ERROR'
     received: number
-    lastPollAt: string | null
+    /** Last answer from ERS (Falcon asks every minute whether it still may read). */
+    lastCheckAt: string | null
+    /** Records on the topic Falcon's group has not committed yet. */
+    lag: number | null
     lastEventAt: string | null
     error: string | null
     errorAt: string | null

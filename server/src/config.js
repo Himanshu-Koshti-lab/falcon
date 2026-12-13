@@ -15,11 +15,13 @@ export const config = {
   ersUrl: (process.env.ERS_URL ?? 'http://localhost:8098').replace(/\/+$/, ''),
   // The access key of Falcon's approved CONSUMER registration in ERS (ers_…). Never sent to the browser.
   ersKey: process.env.ERS_KEY ?? '',
-  // Per call to ERS: how many events at most, and how long ERS may wait for the first one.
-  pollMax: int('FALCON_POLL_MAX', 100),
-  pollWaitMs: int('FALCON_POLL_WAIT_MS', 5000),
-  // After an error (ERS down, 503 while its consumer starts), wait this long before the next call.
+  // How often Falcon asks ERS whether its registration still stands (it stops reading on 401).
+  registrationCheckMs: int('FALCON_ERS_CHECK_MS', 60_000),
+  // Until ERS answers, or after an error, ask again this often.
   retryMs: int('FALCON_RETRY_MS', 5000),
+  // Kafka brokers to use instead of the bootstrapServers ERS hands out: for a local run against a kind ERS, whose
+  // address is only reachable inside the cluster. Comma-separated.
+  kafkaBrokers: process.env.FALCON_KAFKA_BROKERS ?? '',
   // Fields the registration marks sensitive are masked before they are stored. Off only for local experiments.
   maskSensitive: (process.env.FALCON_MASK_SENSITIVE ?? 'true') !== 'false',
   auth: {
