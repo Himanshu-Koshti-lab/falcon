@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 3.0.0 — 2026-12-13
 
-Falcon reads EDS's approved swipes straight from Kafka; ERS grants the access.
+Major release: Falcon reads the swipes EDS approved straight from Kafka; ERS grants the access.
 
 ### Breaking
 - **Kafka direct instead of ERS's event API.** Falcon needs an ERS **CONSUMER** registration with delivery
