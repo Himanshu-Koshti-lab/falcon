@@ -1,8 +1,12 @@
+import { readFileSync } from 'node:fs'
 import express, { Router } from 'express'
 import { config } from './config.js'
 import { consumer, setPaused } from './consumer.js'
 import { pool } from './db.js'
 import { HttpError, authApi, guard } from './auth.js'
+
+// The release version, from package.json (npm_package_version only exists when started through npm).
+const VERSION = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version
 
 export const api = Router()
 
@@ -22,7 +26,7 @@ api.get('/status', async (_req, res) => {
   }
   const r = consumer.registration
   res.json({
-    version: process.env.npm_package_version ?? '0.1.0',
+    version: VERSION,
     ers: {
       url: config.ersUrl,
       keyConfigured: Boolean(config.ersKey),
