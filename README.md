@@ -1,7 +1,7 @@
 # Falcon
 
-A small card-swipe consumer. Falcon reads the `card-swipe` events that [EDS](https://github.com/Himanshu-Koshti-lab/eds)
-validates, **through [ERS](https://github.com/Himanshu-Koshti-lab/ers)** (never from Kafka directly): it holds an
+A small card-swipe consumer. Falcon reads the `card-swipe` events that [EDS](https://github.com/Himanshu-Koshti-lab/event-data-service)
+validates, **through [ERS](https://github.com/Himanshu-Koshti-lab/event-register-service)** (never from Kafka directly): it holds an
 approved ERS consumer registration, gets only the fields it was approved for, masks the sensitive ones and stores
 every event in its own PostgreSQL database from [PGaas](https://github.com/Himanshu-Koshti-lab/PGaas). A React UI
 shows what arrived: events over time, top merchants, amounts, producers and every event.
