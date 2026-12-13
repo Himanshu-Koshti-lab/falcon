@@ -1,6 +1,17 @@
 # Changelog
 
-## Unreleased
+## 2.0.0 — 2026-12-13
+
+Major release: Falcon now needs a sign-in.
+
+### Breaking
+
+- Every `/api` call except sign-in needs a session; changes need the `X-XSRF-TOKEN` CSRF header instead of
+  `X-Falcon: 1`. Scripts that called the API without signing in stop working.
+- Falcon will not start on a database without logins unless `FALCON_ADMIN_PASSWORD` is set (kind dev: Secret
+  `falcon-logins`, made by the overlay).
+
+### Added
 
 - **Sign-in with two roles, as in EDS**: `viewer` (read-only) and `admin` (also pause/resume the consumer and manage
   logins). Logins and sessions live in Falcon's PGaas database (migration `002_logins.sql`); bcrypt hashes, five
@@ -10,6 +21,11 @@
   Users (admin) and Change password views. Pause/Resume is shown to admins only.
 - First logins from `FALCON_ADMIN_PASSWORD` / `FALCON_VIEWER_PASSWORD`; kind dev: Secret `falcon-logins` with the
   dev passwords `admin-dev-password` / `viewer-dev-password`, the same as EDS.
+
+### Changed
+
+- The sidebar pins the consumer box and the signed-in user to the bottom.
+- `/api/status` reports the version from `server/package.json` (it said 0.1.0 when not started through npm).
 
 ## 1.0.0 — 2026-12-13
 
