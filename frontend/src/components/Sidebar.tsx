@@ -3,10 +3,11 @@ import type { Me, Status } from '../api'
 import { ago, count } from '../format'
 import { ThemeSwitch, ThemeToggle } from '../theme'
 
-export type View = 'dashboard' | 'events' | 'registration' | 'users' | 'account'
+export type View = 'dashboard' | 'spending' | 'events' | 'registration' | 'users' | 'account'
 
 export const TITLES: Record<View, string> = {
   dashboard: 'Dashboard',
+  spending: 'Spending',
   events: 'Events',
   registration: 'ERS registration',
   users: 'Users',
@@ -19,6 +20,7 @@ const ADMIN_NAV: NavItem[] = [{ id: 'users', glyph: '⚇', hint: 'Logins and rol
 
 const NAV: NavItem[] = [
   { id: 'dashboard', glyph: '◰', hint: 'Events received over time, merchants, amounts' },
+  { id: 'spending', glyph: '▥', hint: 'Swipes and spend per month, by category (grocery, fuel, dining…)' },
   { id: 'events', glyph: '≡', hint: 'Every event received from ERS, newest first' },
   { id: 'registration', glyph: '⚿', hint: 'What Falcon may read: the ERS registration and its fields' },
 ]

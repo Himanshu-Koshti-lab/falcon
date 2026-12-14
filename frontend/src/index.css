@@ -444,6 +444,18 @@ mark { background: var(--mark-bg); color: var(--mark-text); border-radius: 2px; 
 :root { --c-approved: #0ea5e9; --c-rejected: #f43f5e; }
 :root[data-theme='light'] { --c-approved: #0284c7; --c-rejected: #e11d48; }
 
+/* Spending categories: eight categorical slots in a fixed order (blue, orange, aqua, yellow, magenta, green, violet,
+   red), each mode its own validated steps (dataviz validator on the card surface: adjacent CVD ΔE >= 10.1 dark,
+   11.8 light); Other is a neutral grey. In light mode several slots are under 3:1 on the card, so the chart has a
+   Table view, a legend and labelled totals. */
+:root { --cat-1: #338ced; --cat-2: #e76624; --cat-3: #00a888; --cat-4: #d28e05; --cat-5: #e24d8b; --cat-6: #0aac23; --cat-7: #9887ef; --cat-8: #eb6263; --cat-other: #5f5f6b; }
+:root[data-theme='light'] { --cat-1: #257de0; --cat-2: #f47230; --cat-3: #00b894; --cat-4: #f2a600; --cat-5: #ee7fac; --cat-6: #008a17; --cat-7: #6a4ce2; --cat-8: #ec4647; --cat-other: #9a9ea8; }
+.legend.wrap { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-bottom: 8px; }
+.chart .tick.strong { fill: var(--text2); font-weight: 600; }
+.chart-tip .r.total { border-top: 1px solid var(--line); padding-top: 4px; margin-top: 2px; color: var(--text2); }
+.cat-row .lbl { display: inline-flex; align-items: center; gap: 7px; }
+.cat-row .swatch { width: 9px; height: 9px; border-radius: 2px; flex: none; }
+
 .workspace { min-height: 0; }
 .scroll { flex: 1; min-height: 0; overflow: auto; }
 .page { display: flex; flex-direction: column; gap: 12px; padding: 0 20px 18px; }

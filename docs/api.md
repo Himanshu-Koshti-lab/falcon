@@ -32,6 +32,7 @@ and sends the base64 ciphertext as `credential`.
 |---|---|
 | `GET /api/status` | ERS url, the registration (event, topic, version, fields), consumer state (`NO_KEY`, `STARTING`, `RUNNING`, `PAUSED`, `ERROR`), received count, last poll, last error, database health |
 | `GET /api/stats?minutes=15\|60\|360\|1440` | Totals, distinct cards (by last 4), malformed, per-bucket timeline (every bucket, empty ones too), top merchants, sum per currency, producers |
+| `GET /api/insights?months=3\|6\|12` | Calendar months (empty ones too), each with swipes, spend and the split per category; the categories over the range. Categories come from `merchantCategory` (MCC, `server/src/categories.js`): Grocery, Dining, Fuel, Travel, … ; unknown codes are *Other*, swipes without one *Uncategorized*. Amounts are summed in one currency, the one most swipes used (`currency`). `categoryField` says whether the registration includes `merchantCategory` |
 | `GET /api/events?limit=50&before=<id>&q=<text>` | Events newest first; `before` pages back; `q` searches the event data |
 | `POST /api/consumer/pause`, `/resume` | Admin. Stop / start asking ERS. Events wait in the ERS consumer group meanwhile |
 | `GET /healthz`, `GET /readyz` | Liveness; readiness (the database answers) |

@@ -6,8 +6,8 @@ ERS decides whether it may: Falcon needs the key of an approved **CONSUMER** reg
 
 1. Open ERS (kind: `make port-forward` in the ERS repo, http://localhost:8198) and sign in.
 2. **Request access**: application `falcon-application`, event `card-swipe-approved` v1, *It will* **Consume**,
-   *Through* **Kafka direct**, the fields Falcon shows (`swipeId`, `cardLast4`, `merchant`, `amount`, `currency`,
-   plus any others you want to see) and a purpose. Keep `swipeId`: Falcon stores each swipe once by it.
+   *Through* **Kafka direct**, the fields Falcon shows (`swipeId`, `cardLast4`, `merchant`, `merchantCategory`, `amount`,
+   `currency`, plus any others you want to see) and a purpose. Keep `swipeId`: Falcon stores each swipe once by it.
 3. An ERS **admin approves** it.
 4. On the registration, **issue the key**. ERS shows it once (`ers_…`); it stores only a hash.
 5. Give it to Falcon:
@@ -32,6 +32,8 @@ ERS decides whether it may: Falcon needs the key of an approved **CONSUMER** reg
   (`•••• 1111`), text keeps the initials (`A. V. •••`). `FALCON_MASK_SENSITIVE=false` turns this off.
 - The dashboard uses `cardLast4` (or `cardNumber`), `merchant`, `amount` and `currency` when they are part of the
   registration; without them those panels stay empty. It shows only the event Falcon is registered for now.
+- The Spending view groups swipes by `merchantCategory` (the MCC). Without that field every swipe is
+  *Uncategorized* and the view says so: request access again with it.
 
 ## Nothing is lost
 

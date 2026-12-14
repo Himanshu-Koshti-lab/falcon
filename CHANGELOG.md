@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **Spending view**: swipes and spend per calendar month, stacked by category (Grocery, Dining, Fuel, Travel, Health,
+  Apparel, Electronics, Entertainment, Shopping, Bills; the rest *Other*), over 3, 6 or 12 months, as a chart or a
+  table; every category's share over the range; this month so far against last month; the top category by spend.
+  Categories come from EDS's `merchantCategory` (MCC), so Falcon's ERS registration needs that field.
+- `GET /api/insights?months=3|6|12` behind it.
+
 ## 3.0.0 — 2026-12-13
 
 Major release: Falcon reads the swipes EDS approved straight from Kafka; ERS grants the access.
