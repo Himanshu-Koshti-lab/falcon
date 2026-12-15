@@ -7,6 +7,10 @@
   Apparel, Electronics, Entertainment, Shopping, Bills; the rest *Other*), over 3, 6 or 12 months, as a chart or a
   table; every category's share over the range; this month so far against last month; the top category by spend.
   Categories come from EDS's `merchantCategory` (MCC), so Falcon's ERS registration needs that field.
+- **Spend breakdown** on the Spending view: a pie (donut) of spend by category for any month or calendar quarter in
+  the range (**Monthly / Quarterly**), each period's total spend listed beside it to pick from, and a table per
+  category with spend, share, swipes, average swipe and the change against the period before. The current month or
+  quarter is marked *so far*.
 - `GET /api/insights?months=3|6|12` behind it.
 
 ## 3.0.0 — 2026-12-13

@@ -2,56 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 import { api, type Insights } from '../api'
 import { count, money, moneyShort, percent } from '../format'
 import { usePoll } from '../hooks'
+import { FOLDED, monthLabel, seriesOf, split, value, type Metric, type Series } from '../spending'
+import SpendBreakdown from './SpendBreakdown'
 
 const RANGES = [
   { months: 3, label: '3m' },
   { months: 6, label: '6m' },
   { months: 12, label: '12m' },
 ]
-
-type Metric = 'count' | 'amount'
-
-/** Named categories get the eight categorical slots, largest first; the rest (and Uncategorized) fold into Other. */
-const SLOTS = 8
-const FOLDED = new Set(['Other', 'Uncategorized'])
-const OTHER = 'Other'
-
-interface Series {
-  name: string
-  color: string
-}
-
-// Ranked by spend (swipes break ties, and stand in when there are no amounts) whatever is shown, so switching
-// Swipes/Spend keeps every category in its colour.
-function seriesOf(data: Insights): Series[] {
-  const named = data.categories
-    .filter((c) => !FOLDED.has(c.name) && c.count > 0)
-    .sort((a, b) => b.amount - a.amount || b.count - a.count || a.name.localeCompare(b.name))
-  const top = named.slice(0, SLOTS).map((c, i) => ({ name: c.name, color: `var(--cat-${i + 1})` }))
-  const rest = data.categories.some((c) => c.count > 0 && !top.some((t) => t.name === c.name))
-  return rest ? [...top, { name: OTHER, color: 'var(--cat-other)' }] : top
-}
-
-/** One month split into the series: the top categories by name, everything else summed into Other. */
-function split(m: Insights['monthly'][number], series: Series[], metric: Metric): number[] {
-  const named = new Set(series.map((s) => s.name).filter((n) => n !== OTHER))
-  return series.map((s) => {
-    if (s.name !== OTHER) return m.categories[s.name]?.[metric] ?? 0
-    return Object.entries(m.categories).reduce((sum, [name, v]) => (named.has(name) ? sum : sum + v[metric]), 0)
-  })
-}
-
-const monthLabel = (key: string, long = false) => {
-  const [y, m] = key.split('-').map(Number)
-  const d = new Date(y, m - 1, 1)
-  return long ? d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : `${d.toLocaleDateString('en-US', { month: 'short' })} '${String(y).slice(2)}`
-}
-
-/** Whole rupees in the tooltip and table; ₹12.4L style on axes, totals and bars. */
-function value(v: number, metric: Metric, currency: string | null, short = false) {
-  if (metric === 'count') return count(v)
-  return short ? moneyShort(v, currency ?? 'INR') : money(Math.round(v), currency).replace(/\.00$/, '')
-}
 
 /** 1, 2, 2.5, 5 × 10^n at or above x. */
 function niceCeil(x: number) {
@@ -351,6 +309,8 @@ export default function SpendingView() {
             <div className="card-body">{d ? <CategoryBars data={d} series={series} metric={metric} /> : <div className="empty">Loading…</div>}</div>
           </div>
         </div>
+
+        {d && <SpendBreakdown data={d} series={series} months={months} />}
       </div>
     </div>
   )
