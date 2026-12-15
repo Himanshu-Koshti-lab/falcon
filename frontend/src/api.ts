@@ -52,6 +52,24 @@ export interface Stats {
   producers: { name: string; count: number }[]
 }
 
+/** A month's swipes and spend, per category. `amount` is in `Insights.currency` only. */
+export interface MonthStat {
+  month: string // YYYY-MM
+  count: number
+  amount: number
+  categories: Record<string, { count: number; amount: number }>
+}
+
+export interface Insights {
+  months: number
+  /** The currency amounts are summed in: the one most swipes used. null without amounts. */
+  currency: string | null
+  monthly: MonthStat[]
+  categories: { name: string; count: number; amount: number }[]
+  /** Whether the ERS registration includes merchantCategory; null before ERS answered. */
+  categoryField: boolean | null
+}
+
 export interface EventRow {
   id: number
   event: string
@@ -181,6 +199,7 @@ const call = <T>(path: string, init?: { method: string }) => request<T>(init?.me
 export const api = {
   status: () => call<Status>('/status'),
   stats: (minutes: number) => call<Stats>(`/stats?minutes=${minutes}`),
+  insights: (months: number) => call<Insights>(`/insights?months=${months}`),
   events: (q: string, before?: number) => call<EventRow[]>(`/events?limit=50${q ? `&q=${encodeURIComponent(q)}` : ''}${before ? `&before=${before}` : ''}`),
   pause: () => call<{ state: string }>('/consumer/pause', { method: 'POST' }),
   resume: () => call<{ state: string }>('/consumer/resume', { method: 'POST' }),

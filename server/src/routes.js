@@ -4,6 +4,7 @@ import { config } from './config.js'
 import { consumer, setPaused } from './consumer.js'
 import { pool } from './db.js'
 import { HttpError, authApi, guard } from './auth.js'
+import { summarize } from './categories.js'
 
 // The release version, from package.json (npm_package_version only exists when started through npm).
 const VERSION = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version
@@ -114,6 +115,33 @@ api.get('/stats', async (req, res) => {
     currencies: currencies.rows.map((r) => ({ currency: r.currency ?? '(none)', count: r.n, amount: r.amount == null ? null : Number(r.amount) })),
     producers: producers.rows.map((r) => ({ name: r.name, count: r.n })),
   })
+})
+
+// Monthly swipes and spending per category, from EDS's merchantCategory (MCC). Calendar months in the database's
+// time zone, by when Falcon stored the swipe (received_at, indexed).
+const MONTHS = [3, 6, 12]
+
+api.get('/insights', async (req, res) => {
+  const months = Number(req.query.months ?? 6)
+  if (!MONTHS.includes(months)) return res.status(400).json({ message: `months must be one of ${MONTHS.join(', ')}` })
+  const event = consumer.registration?.event ?? null
+  const [rows, now] = await Promise.all([
+    pool.query(
+      `SELECT to_char(date_trunc('month', received_at), 'YYYY-MM') AS month,
+              data->>'merchantCategory' AS mcc, data->>'currency' AS currency, count(*) AS n,
+              sum(CASE WHEN jsonb_typeof(data->'amount') = 'number' THEN (data->>'amount')::numeric END) AS amount
+       FROM events
+       WHERE received_at >= date_trunc('month', now()) - make_interval(months => $1 - 1)
+         AND NOT malformed AND ($2::text IS NULL OR event = $2)
+       GROUP BY 1, 2, 3`,
+      [months, event],
+    ),
+    // The month the database is in, so the range matches the GROUP BY above whatever the server's clock says.
+    pool.query(`SELECT to_char(now(), 'YYYY-MM') AS month`),
+  ])
+  const [y, m] = now.rows[0].month.split('-').map(Number)
+  const hasCategory = consumer.registration ? consumer.registration.fields?.some((f) => f.name === 'merchantCategory') : null
+  res.json({ ...summarize(rows.rows, months, new Date(Date.UTC(y, m - 1, 15))), categoryField: hasCategory })
 })
 
 api.get('/events', async (req, res) => {
