@@ -20,6 +20,14 @@ Stack: Node + Express 5, `pg`, React 19 + Vite, the same design system as EDS, E
 
 ## Screenshots
 
+| Sign in: password or Heimdall | Signed out of Falcon only |
+|---|---|
+| ![Sign-in page with the password form and Sign in with Heimdall](docs/screenshots/sign-in.png) | ![Signed out of Falcon, still signed in to Heimdall, with Sign out of Heimdall too](docs/screenshots/signed-out.png) |
+
+**Users:** password logins and Heimdall accounts (let in by `sub`), each viewer or admin.
+
+![Users: password logins and Heimdall accounts](docs/screenshots/users.png)
+
 | Swipes per month | Spend per month |
 |---|---|
 | ![Spending view, swipes per month](docs/screenshots/spending-swipes-light.png) | ![Spending view, spend per month with tooltip](docs/screenshots/spending-spend-hover.png) |

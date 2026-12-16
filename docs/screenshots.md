@@ -2,6 +2,23 @@
 
 What the Falcon UI looks like. All images live in [`docs/screenshots/`](screenshots/).
 
+## Sign in
+
+The password form (username or email) and **Sign in with Heimdall**.
+
+![Sign-in page](screenshots/sign-in.png)
+
+After **Sign out**, only the Falcon session ends; the page names the Heimdall account and offers **Sign out of Heimdall
+too** for shared computers.
+
+![Signed out of Falcon](screenshots/signed-out.png)
+
+## Users
+
+Password logins and Heimdall accounts in one list, each viewer or admin.
+
+![Users](screenshots/users.png)
+
 ## Spending — swipes per month
 
 Swipes per month over the last 12 months, stacked by category, with the month's totals and the category ranking.
