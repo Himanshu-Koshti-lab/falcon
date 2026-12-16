@@ -20,6 +20,10 @@ export class HttpError extends Error {
 
 const SESSION_COOKIE = 'FALCON_SESSION'
 const STATE_COOKIE = 'FALCON_OIDC_STATE'
+// After signing out of Falcon (only), the ID token of a Heimdall sign-in: the sign-in page then says who is still
+// signed in at Heimdall and offers "Sign out of Heimdall too" (which needs it as id_token_hint).
+const HEIMDALL_HINT_COOKIE = 'FALCON_HEIMDALL_HINT'
+const HINT_PATH = '/api/auth'
 const CSRF_COOKIE = 'XSRF-TOKEN'
 const CSRF_HEADER = 'X-XSRF-TOKEN'
 const ROLES = ['viewer', 'admin']
@@ -372,6 +376,7 @@ const PUBLIC = new Set([
   'GET /auth/heimdall',
   'GET /auth/callback',
   'POST /auth/logout',
+  'GET /auth/heimdall-logout',
 ])
 
 /**
@@ -410,8 +415,32 @@ authApi.get('/auth/csrf', (req, res) => {
   res.status(204).end()
 })
 
-/** What the sign-in page offers: the password form always, the Heimdall button when Falcon has a client secret. */
-authApi.get('/auth/options', (_req, res) => res.json({ password: true, heimdall: heimdallEnabled() }))
+/**
+ * What the sign-in page offers: the password form always, the Heimdall button when Falcon has a client secret, and
+ * after signing out of Falcon who may still be signed in at Heimdall (heimdallSession), to offer signing out there too.
+ */
+authApi.get('/auth/options', (req, res) => {
+  const hint = req.cookieJar[HEIMDALL_HINT_COOKIE]
+  const name = hint ? usernameIn(hint) : null
+  res.json({ password: true, heimdall: heimdallEnabled(), heimdallSession: name ? { username: name } : null })
+})
+
+/** preferred_username from an ID token Falcon checked at sign-in (display only: no decision is made on it). */
+function usernameIn(idToken) {
+  try {
+    const claims = JSON.parse(Buffer.from(idToken.split('.')[1], 'base64url').toString('utf8'))
+    return str(claims.preferred_username, 64) ?? str(claims.email, 254)
+  } catch {
+    return null
+  }
+}
+
+function setHint(req, res, idToken) {
+  // As long as a Heimdall session lasts by default (60 minutes); after that it has most likely ended there anyway.
+  res.cookie(HEIMDALL_HINT_COOKIE, idToken, { httpOnly: true, secure: secure(req), sameSite: 'strict', path: HINT_PATH, maxAge: 3_600_000 })
+}
+
+const clearHint = (res) => res.clearCookie(HEIMDALL_HINT_COOKIE, { path: HINT_PATH })
 
 // ---- Password sign-in --------------------------------------------------------------------------------------------
 
@@ -441,6 +470,7 @@ authApi.post('/auth/login', async (req, res) => {
   const user = await verify(login ?? username, secret)
   if (!user) throw new HttpError(401, 'Wrong username, email or password, or the account is locked for a while after too many tries')
   setSessionCookie(req, res, await createSession(user.id), maxMs())
+  clearHint(res)
   res.json(await lookupSessionUser(user.id))
 })
 
@@ -510,12 +540,17 @@ authApi.get('/auth/callback', async (req, res) => {
     return backToSignIn(res, 'not-allowed', claims.sub)
   }
   setSessionCookie(req, res, await createSession(rows[0].id, idToken), maxMs())
+  clearHint(res)
   res.redirect(303, '/')
 })
 
 const str = (v, max) => (typeof v === 'string' && v ? v.slice(0, max) : null)
 
-/** Ends the session. After a Heimdall sign-in the answer says where to sign out at Heimdall too (the UI goes there). */
+/**
+ * Signs out of Falcon only, like apps that use "Sign in with Google": the Heimdall session stays, so other apps and
+ * Heimdall itself keep working. After a Heimdall sign-in the answer names that account, and the sign-in page offers
+ * "Sign out of Heimdall too" (GET /auth/heimdall-logout) for shared computers.
+ */
 authApi.post('/auth/logout', async (req, res) => {
   const t = req.cookieJar[SESSION_COOKIE]
   let idToken = null
@@ -524,15 +559,24 @@ authApi.post('/auth/logout', async (req, res) => {
     idToken = rows[0]?.id_token ?? null
   }
   setSessionCookie(req, res, '', 0)
-  let heimdall = null
+  if (idToken) setHint(req, res, idToken)
+  const name = idToken ? usernameIn(idToken) : null
+  res.json({ heimdallSession: name ? { username: name } : null })
+})
+
+/** "Sign out of Heimdall too": Heimdall's end-session endpoint, which ends its session and sends the browser back. */
+authApi.get('/auth/heimdall-logout', async (req, res) => {
+  const idToken = req.cookieJar[HEIMDALL_HINT_COOKIE]
+  clearHint(res)
+  let url = config.oidc.issuer
   if (idToken) {
     try {
-      heimdall = await logoutUrl(idToken)
+      url = await logoutUrl(idToken)
     } catch (e) {
       console.error(`sign-out at Heimdall: ${e.message}`)
     }
   }
-  res.json({ logoutUrl: heimdall })
+  res.redirect(303, url)
 })
 
 authApi.get('/auth/me', (req, res) => res.json({ ...req.user, heimdall: config.oidc.issuer }))

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Changed
+- **Sign out ends the Falcon session only**, like apps that use "Sign in with Google"; the Heimdall session stays.
+  After a Heimdall sign-in the sign-in page says who is still signed in at Heimdall and offers **Sign out of Heimdall
+  too** (`GET /api/auth/heimdall-logout`). With Heimdall's account chooser, signing in again asks "Continue as …?".
+  `POST /api/auth/logout` answers `{heimdallSession}` instead of `{logoutUrl}`.
+
 ### Added
 - **Spending view**: swipes and spend per calendar month, stacked by category (Grocery, Dining, Fuel, Travel, Health,
   Apparel, Electronics, Entertainment, Shopping, Bills; the rest *Other*), over 3, 6 or 12 months, as a chart or a
@@ -16,7 +22,7 @@
   email**) and, when `FALCON_OIDC_CLIENT_SECRET` is set, a "Sign in with Heimdall" button (OpenID Connect, code flow
   with PKCE, Falcon as confidential client `falcon`). Heimdall accounts are let in by their `sub`, each viewer or
   admin, from `FALCON_ADMINS` / `FALCON_VIEWERS` or the Users screen; someone not listed sees their sub on the sign-in
-  page. Sign-out after a Heimdall sign-in also ends the Heimdall session.
+  page. Sign-out ends the Falcon session only (see Changed).
 - Password logins may have an email, which can be typed instead of the username.
 - Users screen: both kinds in one list ("Signs in with"), Add user as password login or Heimdall account. Account
   screen: who you are; change password for password logins, a link to Heimdall for Heimdall accounts.
