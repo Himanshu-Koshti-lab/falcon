@@ -1,0 +1,82 @@
+# Sign-in with Heimdall
+
+Falcon keeps no passwords. People sign in with their [Heimdall](https://github.com/Himanshu-Koshti-lab/heimdall)
+account (OpenID Connect, authorization code flow with PKCE), and Falcon decides only **who may use it and as what**:
+a list of Heimdall accounts, each **viewer** (read-only) or **admin** (also pause/resume the consumer and manage the
+list).
+
+```
+browser ──"Sign in with Heimdall"──▶ /api/auth/login ──302──▶ Heimdall :8196 (password, session there)
+browser ◀──302 /api/auth/callback?code&state── Heimdall
+Falcon ──code + PKCE verifier + client secret──▶ Heimdall token endpoint (in-cluster Service)
+Falcon: checks the ID token (RS256 by Heimdall's key, iss, aud=falcon, exp, nonce) → looks up its "sub" → session
+```
+
+## Who gets in
+
+A user is a Heimdall account, known by its **`sub`**, the permanent account id in the ID token (a UUID). Names and
+emails can change at Heimdall and are refreshed in Falcon at every sign-in; the `sub` never changes and is never
+reused, so roles hang on it. **Never** grant a role from an email domain: sign-up at Heimdall is open and emails are not
+verified.
+
+- **First admin and viewer**: `FALCON_ADMINS` / `FALCON_VIEWERS` (comma-separated subs) are added at start-up when
+  Falcon does not know them yet. Falcon refuses to start without any admin.
+- **Everyone else**: an admin adds them on the **Users** screen by their sub. Someone who signs in before that sees
+  "Your Heimdall account is not in Falcon yet" with their sub on the sign-in page, to pass to an admin.
+- Removing a user signs them out of Falcon at once; their Heimdall account stays.
+
+In kind dev (`deploy/overlays/dev`):
+
+| Heimdall account | sub | Falcon role |
+|---|---|---|
+| `rhea.winter@admin.com` | `d2e88d69-8c14-4b96-957a-c94d840352c0` | admin |
+| `nova.blake@viewer.com` | `a0b7e4d5-2335-4c35-b15c-18c3fea6a62c` | viewer |
+
+## Registering Falcon at Heimdall (once)
+
+As a Heimdall admin, **My apps → Register app** (or `POST /api/clients`):
+
+| Field | Value |
+|---|---|
+| Client ID | `falcon` |
+| Type | confidential |
+| Redirect URIs | `http://localhost:8199/api/auth/callback` (kind), `http://localhost:5177/api/auth/callback` (`make backend` + Vite), `http://localhost:8099/api/auth/callback` (`make run`) |
+| Post-logout redirect URIs | `http://localhost:8199/`, `http://localhost:5177/`, `http://localhost:8099/` |
+| Scopes | `openid profile email` |
+| Ask for consent | no (Falcon is a first-party app) |
+
+Heimdall shows the client secret **once**. Store it without echoing it:
+
+```bash
+make heimdall-secret    # Secret falcon-heimdall, key FALCON_OIDC_CLIENT_SECRET; restarts Falcon
+```
+
+Lost it? Heimdall → My apps → Falcon → **New secret**, then `make heimdall-secret` again (the old one stops working).
+
+## Two addresses for Heimdall
+
+Browsers reach Heimdall at the port-forward `http://localhost:8196`, which is also its issuer (`iss` in every token).
+Falcon's pod cannot reach the laptop's localhost, so its own calls (discovery, token, keys) go to the Service
+`http://heimdall.infra-dev.svc.cluster.local:8096` (`HEIMDALL_URL`): Falcon swaps the issuer prefix for it. The
+issuer it checks in tokens stays `HEIMDALL_ISSUER`. NetworkPolicy allows it: both namespaces carry `env=dev`.
+
+Locally (`make backend`/`make run`) both are `http://localhost:8196` and the secret is read from the kind Secret.
+
+## Signing out
+
+**Sign out** ends the Falcon session and then sends the browser to Heimdall's end-session endpoint (with the ID token
+as `id_token_hint`), which ends the Heimdall session too and returns to Falcon. Otherwise "Sign in with Heimdall" would
+let the same person straight back in without a password.
+
+## When it fails
+
+The sign-in page says what went wrong (`?signin=…`), and Falcon's log says why:
+
+| Page says | Log / cause | Fix |
+|---|---|---|
+| Heimdall cannot be reached | `sign-in: … fetch failed`: Heimdall down, or wrong `HEIMDALL_URL` | `kubectl -n infra-dev get pods -l app.kubernetes.io/name=heimdall` |
+| Heimdall sign-in did not complete | `Heimdall answered 401 … invalid_client`: missing or wrong client secret | `make heimdall-secret` |
+| (Heimdall shows an error page instead) | `redirect_uri` not registered for this address | add it to the Falcon app at Heimdall |
+| Heimdall sign-in did not complete | `ID token issuer … is not …` | `HEIMDALL_ISSUER` must equal Heimdall's `HEIMDALL_ISSUER` |
+| That sign-in expired | the sign-in took over 10 minutes, Falcon restarted meanwhile, or the callback was opened in another browser | sign in again |
+| Not in Falcon yet | the account's sub is not on the Users list | an admin adds it |

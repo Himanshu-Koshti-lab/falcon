@@ -1,29 +1,25 @@
 # API
 
-The UI's API, as in EDS. Every call needs a signed-in session (the HttpOnly cookie `FALCON_SESSION`) except the
-sign-in endpoints. Two roles: **viewer** may read (`GET`); **admin** may also change things (pause/resume) and manage
-logins. Every change (`POST`, `PUT`, `DELETE`, sign-in included) needs the CSRF header `X-XSRF-TOKEN` equal to the
-`XSRF-TOKEN` cookie that `GET /api/auth/csrf` sets. Passwords are never sent in plain text: the browser encrypts
-`nonce + "\n" + password` with RSA-OAEP/SHA-256 under the key and single-use nonce from `GET /api/auth/challenge`,
-and sends the base64 ciphertext as `credential`.
+The UI's API. Every call needs a signed-in session (the HttpOnly cookie `FALCON_SESSION`) except the sign-in
+endpoints. People sign in with Heimdall ([heimdall.md](heimdall.md)); Falcon keeps no passwords. Two roles: **viewer**
+may read (`GET`); **admin** may also change things (pause/resume) and manage users. Every change (`POST`, `PUT`,
+`DELETE`, sign-out included) needs the CSRF header `X-XSRF-TOKEN` equal to the `XSRF-TOKEN` cookie that
+`GET /api/auth/csrf` sets.
 
 | Sign-in | |
 |---|---|
 | `GET /api/auth/csrf` | Sets the `XSRF-TOKEN` cookie (public) |
-| `GET /api/auth/challenge` | `{publicKey, nonce, algorithm, expiresInSeconds}`; the nonce lasts 60 s and works once (public) |
-| `POST /api/auth/login` `{username, credential}` | `{username, role}` and the session cookie. Five wrong passwords in a row lock the login for 15 minutes (public) |
-| `POST /api/auth/logout` | Ends the session (public) |
-| `GET /api/auth/me` | `{username, role}` |
-| `POST /api/auth/password` `{current, next}` | Your own password, both encrypted under one challenge; signs out your other sessions |
-| `GET /api/auth/dev-accounts` | Only with `FALCON_DEV_LOGIN=true`: the seeded logins and passwords, for one-click sign-in. 404 otherwise |
+| `GET /api/auth/login` | Redirects the browser to Heimdall (code flow with PKCE); a page load, not an XHR (public) |
+| `GET /api/auth/callback?code&state` | Where Heimdall sends the browser back: checks the ID token, starts the session, redirects to `/`. On failure redirects to `/?signin=cancelled\|expired\|failed\|unavailable\|not-allowed` (with `&sub=` for not-allowed) (public) |
+| `POST /api/auth/logout` | Ends the session; answers `{logoutUrl}`, Heimdall's end-session URL, to sign out there too (public) |
+| `GET /api/auth/me` | `{sub, username, name, email, role, heimdall}` |
 
-| Logins (admin) | |
+| Users (admin) | |
 |---|---|
-| `GET /api/users` | `[{username, role, createdAt, locked}]` |
-| `POST /api/users` `{username, credential, role}` | New login: username `[a-z][a-z0-9._-]{2,31}`, password 12+ characters, role `viewer` or `admin` |
-| `PUT /api/users/{name}/password` `{credential}` | New password; unlocks the login and signs it out everywhere |
-| `PUT /api/users/{name}/role` `{role}` | Falcon keeps at least one admin |
-| `DELETE /api/users/{name}` | Not your own login, not the last admin |
+| `GET /api/users` | `[{sub, role, username, name, email, note, createdAt, lastLoginAt}]`; username, name and email come from Heimdall at sign-in (null before the first) |
+| `POST /api/users` `{sub, role, note?}` | Lets a Heimdall account in, as `viewer` or `admin` |
+| `PUT /api/users/{sub}/role` `{role}` | Falcon keeps at least one admin |
+| `DELETE /api/users/{sub}` | Not yourself, not the last admin; signs them out of Falcon |
 
 | Data | |
 |---|---|

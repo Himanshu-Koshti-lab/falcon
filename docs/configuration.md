@@ -12,12 +12,14 @@ Everything is an environment variable.
 | `FALCON_RETRY_MS` | `5000` | Until ERS answers, or after an error, ask again this often |
 | `FALCON_KAFKA_BROKERS` | (none) | Kafka brokers to use instead of the `bootstrapServers` ERS hands out: for a local run against the kind ERS |
 | `FALCON_MASK_SENSITIVE` | `true` | Mask the registration's sensitive fields before storing them |
-| `FALCON_ADMIN_USERNAME` | `admin` | The first admin login, created at start-up when that username does not exist yet |
-| `FALCON_ADMIN_PASSWORD` | (none) | Its password (12+ characters). With no logins at all and no admin password, Falcon refuses to start. kind: Secret `falcon-logins` |
-| `FALCON_VIEWER_USERNAME` | `viewer` | A read-only login, created the same way (optional) |
-| `FALCON_VIEWER_PASSWORD` | (none) | Its password. Logins that exist are never changed from here: change passwords in the UI |
+| `HEIMDALL_ISSUER` | `http://localhost:8196` | Heimdall's issuer: where browsers go to sign in, and the `iss` Falcon checks in ID tokens ([sign-in](heimdall.md)) |
+| `HEIMDALL_URL` | (the issuer) | Another address of the same Heimdall for Falcon's own calls (discovery, token, keys). kind: `http://heimdall.infra-dev.svc.cluster.local:8096` |
+| `FALCON_OIDC_CLIENT_ID` | `falcon` | Falcon's client ID at Heimdall |
+| `FALCON_OIDC_CLIENT_SECRET` | (none) | Its client secret. kind: Secret `falcon-heimdall` (`make heimdall-secret`). Never sent to the browser |
+| `FALCON_PUBLIC_URL` | `http://localhost:8099` | Where browsers reach Falcon: Heimdall sends them back to `<this>/api/auth/callback`, which must be registered there. kind: `http://localhost:8199`; `make backend`: `http://localhost:5177` |
+| `FALCON_ADMINS` | (none) | Heimdall accounts (their `sub`, comma-separated) added as admin at start-up when Falcon does not know them yet. Falcon refuses to start without any admin |
+| `FALCON_VIEWERS` | (none) | The same, as read-only viewers. Known users are never changed from here: roles are managed on the Users screen |
 | `FALCON_SESSION_IDLE_MINUTES` | `60` | A session ends after this long without requests… |
 | `FALCON_SESSION_MAX_HOURS` | `12` | …or this long after sign-in |
 | `FALCON_SECURE_COOKIE` | `false` | Mark the cookies Secure (turn on behind HTTPS) |
-| `FALCON_DEV_LOGIN` | `false` | **Development only**: the sign-in page lists the seeded logins with their passwords for one-click sign-in. On in `make backend`/`make run` and the kind dev overlay |
 | `FALCON_PUBLIC_DIR` | `frontend/dist` | The built UI (the image uses `/app/public`) |

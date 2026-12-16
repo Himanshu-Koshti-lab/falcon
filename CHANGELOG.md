@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+### Breaking
+- **Sign-in with Heimdall; Falcon keeps no passwords.** The sign-in page has one button, "Sign in with Heimdall"
+  (OpenID Connect, code flow with PKCE, Falcon as confidential client `falcon`). Users are Heimdall accounts, known by
+  their `sub`, each viewer or admin; only accounts on the Users list get in. Migration `004_heimdall_sign_in.sql`
+  drops the password logins and their sessions.
+- Gone: `FALCON_ADMIN_USERNAME`/`_PASSWORD`, `FALCON_VIEWER_USERNAME`/`_PASSWORD`, `FALCON_DEV_LOGIN`, the Secret
+  `falcon-logins`, `/api/auth/challenge`, `/api/auth/dev-accounts`, `/api/auth/password`, password endpoints under
+  `/api/users`. New: `HEIMDALL_ISSUER`, `HEIMDALL_URL`, `FALCON_OIDC_CLIENT_ID`, `FALCON_OIDC_CLIENT_SECRET` (Secret
+  `falcon-heimdall`, `make heimdall-secret`), `FALCON_PUBLIC_URL`, `FALCON_ADMINS`, `FALCON_VIEWERS` (subs).
+
+### Changed
+- Users screen: add a Heimdall account by its sub, change its role, remove it. Account screen: who you are signed in
+  as, with a link to Heimdall. Sign out also signs out at Heimdall (RP-initiated logout).
+- `bcryptjs` dependency removed.
+
 ## 3.0.0 — 2026-12-13
 
 Major release: Falcon reads the swipes EDS approved straight from Kafka; ERS grants the access.

@@ -1,4 +1,4 @@
-.PHONY: install backend frontend build run test image kind-load pgaas-token check-token ers-key deploy status port-forward undeploy clean
+.PHONY: install backend frontend build run test image kind-load pgaas-token check-token ers-key heimdall-secret deploy status port-forward undeploy clean
 
 # Recipes use bash: `source` and /dev/tcp in scripts/pgaas-db.sh.
 SHELL := /bin/bash
@@ -15,11 +15,17 @@ install:
 ## ERS: the kind port-forward (`make port-forward` in the ERS repo, localhost:8198) and your key in ERS_KEY:
 ##   ERS_KEY=ers_… make backend
 ERS_URL ?= http://localhost:8198
-## Development logins, shown on the sign-in page for one-click sign-in (FALCON_DEV_LOGIN). Created on first start.
-DEV_LOGINS ?= FALCON_DEV_LOGIN=true FALCON_ADMIN_PASSWORD=admin-dev-password FALCON_VIEWER_PASSWORD=viewer-dev-password
+## Sign-in with Heimdall: the kind Heimdall (`make port-forward` in the Heimdall repo, localhost:8196), the same
+## client secret as in kind (read from the Secret falcon-heimdall), the dev admin and viewer by their Heimdall "sub".
+## Open Falcon on Vite's address (5177) for `make backend`, on 8099 for `make run`: that is where Heimdall sends you back.
+HEIMDALL_ISSUER ?= http://localhost:8196
+FALCON_ADMINS   ?= d2e88d69-8c14-4b96-957a-c94d840352c0
+FALCON_VIEWERS  ?= a0b7e4d5-2335-4c35-b15c-18c3fea6a62c
+OIDC_SECRET      = $$(kubectl -n product-dev get secret falcon-heimdall -o jsonpath='{.data.FALCON_OIDC_CLIENT_SECRET}' | base64 -d)
+SIGN_IN          = HEIMDALL_ISSUER=$(HEIMDALL_ISSUER) FALCON_ADMINS=$(FALCON_ADMINS) FALCON_VIEWERS=$(FALCON_VIEWERS) FALCON_OIDC_CLIENT_SECRET="$(OIDC_SECRET)"
 
 backend:
-	source scripts/pgaas-db.sh && cd server && ERS_URL=$(ERS_URL) $(DEV_LOGINS) npm run dev
+	source scripts/pgaas-db.sh && cd server && ERS_URL=$(ERS_URL) $(SIGN_IN) FALCON_PUBLIC_URL=http://localhost:5177 npm run dev
 
 frontend:
 	cd frontend && npm install && npm run dev
@@ -30,7 +36,7 @@ build:
 	cd server && npm ci
 
 run: build
-	source scripts/pgaas-db.sh && cd server && ERS_URL=$(ERS_URL) $(DEV_LOGINS) npm start
+	source scripts/pgaas-db.sh && cd server && ERS_URL=$(ERS_URL) $(SIGN_IN) FALCON_PUBLIC_URL=http://localhost:8099 npm start
 
 ## Server unit tests and the UI type check + lint
 test:
@@ -45,6 +51,7 @@ image:
 # same namespace. Manifests in deploy/overlays/$(ENV)/.
 #   make pgaas-token    store the app token a PGaas admin issued for falcon/dev (once; asks for it, does not echo it)
 #   make ers-key        store the access key of Falcon's ERS registration (once; asks for it, does not echo it)
+#   make heimdall-secret store Falcon's client secret at Heimdall (once; asks for it, does not echo it)
 #   make deploy         image → load into kind → apply → wait for the database
 #   make port-forward   open http://localhost:$(LOCAL_PORT)
 #   make undeploy       delete Falcon (the shared namespace and the database in PGaas stay)
@@ -80,6 +87,15 @@ ers-key:
 	    --dry-run=client -o yaml | kubectl label --local -f - app.kubernetes.io/part-of=falcon -o yaml | kubectl apply -f - >/dev/null && echo "secret/falcon-ers-key saved"
 	@kubectl -n $(NS) rollout restart deploy/falcon >/dev/null 2>&1 || true
 
+## The client secret Heimdall showed once when the app "falcon" was registered (Heimdall → My apps; docs/heimdall.md).
+heimdall-secret:
+	@kubectl apply -f $(OVERLAY)/namespace.yaml >/dev/null
+	@printf "Heimdall client secret for falcon: "; stty -echo 2>/dev/null; read secret; stty echo 2>/dev/null; echo; \
+	  test -n "$$secret" || { echo "no secret given"; exit 1; }; \
+	  kubectl -n $(NS) create secret generic falcon-heimdall --from-literal=FALCON_OIDC_CLIENT_SECRET="$$secret" \
+	    --dry-run=client -o yaml | kubectl label --local -f - app.kubernetes.io/part-of=falcon -o yaml | kubectl apply -f - >/dev/null && echo "secret/falcon-heimdall saved"
+	@kubectl -n $(NS) rollout restart deploy/falcon >/dev/null 2>&1 || true
+
 deploy: kind-load check-token
 	@# pgaas-agent used to be a Deployment of its own; it is a sidecar in Falcon's pod now, so the old one goes.
 	@kubectl -n $(NS) delete deploy/falcon-pgaas-agent --ignore-not-found >/dev/null
@@ -91,6 +107,8 @@ deploy: kind-load check-token
 	kubectl -n $(NS) rollout status deploy/falcon --timeout=300s || \
 	  { echo "Still waiting for the database: kubectl -n $(NS) logs deploy/falcon -c pgaas-agent"; exit 1; }
 	@kubectl -n $(NS) get secret falcon-ers-key >/dev/null 2>&1 || echo "No ERS key yet: Falcon runs but reads nothing. Register it in ERS, then: make ers-key"
+	@kubectl -n $(NS) get secret falcon-heimdall >/dev/null 2>&1 || echo "No Heimdall client secret yet: nobody can sign in. Register falcon at Heimdall (docs/heimdall.md), then: make heimdall-secret"
+	@kubectl -n $(NS) delete secret falcon-logins --ignore-not-found >/dev/null
 	@echo "Now: make port-forward  ->  http://localhost:$(LOCAL_PORT)"
 
 status:
@@ -104,7 +122,7 @@ port-forward:
 ## The namespace is shared with the other product apps, so only Falcon's own objects go. The database stays in PGaas.
 undeploy:
 	kubectl -n $(NS) delete -k deploy/base --ignore-not-found
-	kubectl -n $(NS) delete secret/falcon-pgaas-token secret/falcon-db secret/falcon-ers-key --ignore-not-found
+	kubectl -n $(NS) delete secret/falcon-pgaas-token secret/falcon-db secret/falcon-ers-key secret/falcon-heimdall --ignore-not-found
 
 clean:
 	rm -rf frontend/dist server/node_modules frontend/node_modules .run

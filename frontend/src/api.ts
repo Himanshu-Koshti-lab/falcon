@@ -99,81 +99,46 @@ async function request<T>(method: string, path: string, json?: unknown): Promise
   return (res.status === 204 || res.status === 201 ? null : await res.json()) as T
 }
 
-/**
- * Fetches a fresh single-use nonce and Falcon's RSA public key from /api/auth/challenge and returns an encrypter for
- * `nonce + "\n" + password` (RSA-OAEP, SHA-256). Requests then carry only ciphertext, which only Falcon can decrypt and
- * which can't be replayed. Passwords never leave the browser in plain text.
- */
-async function challenge(): Promise<(password: string) => Promise<string>> {
-  if (!window.crypto?.subtle) {
-    throw new Error('Secure sign-in needs HTTPS (or localhost): the browser disables Web Crypto on plain HTTP.')
-  }
-  const { publicKey, nonce } = await request<{ publicKey: string; nonce: string }>('GET', '/api/auth/challenge')
-  const key = await crypto.subtle.importKey(
-    'spki',
-    Uint8Array.from(atob(publicKey), (c) => c.charCodeAt(0)),
-    { name: 'RSA-OAEP', hash: 'SHA-256' },
-    false,
-    ['encrypt'],
-  )
-  return async (password: string) => {
-    const cipher = await crypto.subtle.encrypt({ name: 'RSA-OAEP' }, key, new TextEncoder().encode(`${nonce}\n${password}`))
-    // Base64 only makes the ciphertext fit in JSON; it hides nothing by itself.
-    let bin = ''
-    for (const b of new Uint8Array(cipher)) bin += String.fromCharCode(b)
-    return btoa(bin)
-  }
-}
-
 export type Role = 'viewer' | 'admin'
 
+/** The signed-in Heimdall account and its Falcon role. */
 export interface Me {
+  /** The Heimdall account id ("sub" in its ID token): how Falcon knows the user. */
+  sub: string
+  /** preferred_username at Heimdall (the sub until the first sign-in tells it). */
   username: string
+  name: string | null
+  email: string | null
   role: Role
+  /** Heimdall's address, for "manage your account". */
+  heimdall: string
 }
 
 export interface User {
-  username: string
+  sub: string
   role: Role
+  username: string | null
+  name: string | null
+  email: string | null
+  note: string | null
   createdAt: string
-  locked: boolean
+  lastLoginAt: string | null
 }
 
-/** Development only (FALCON_DEV_LOGIN): logins offered on the sign-in page. */
-export interface DevAccount {
-  username: string
-  role: Role
-  password: string
-}
+/** Starts sign-in with Heimdall: a full page load, Heimdall sends the browser back to /api/auth/callback. */
+export const SIGN_IN_URL = '/api/auth/login'
 
 export const auth = {
   me: () => request<Me>('GET', '/api/auth/me'),
-  login: async (username: string, password: string) => {
-    const encrypt = await challenge()
-    return request<Me>('POST', '/api/auth/login', { username, credential: await encrypt(password) })
-  },
-  logout: () => request<void>('POST', '/api/auth/logout'),
-  /** Both passwords are encrypted under the same single-use nonce; the request holds only ciphertext. */
-  changePassword: async (current: string, next: string) => {
-    const encrypt = await challenge()
-    return request<void>('POST', '/api/auth/password', { current: await encrypt(current), next: await encrypt(next) })
-  },
-  /** [] when dev login is off (the server answers 404). */
-  devAccounts: () => request<DevAccount[]>('GET', '/api/auth/dev-accounts').catch(() => [] as DevAccount[]),
+  /** Ends the Falcon session; logoutUrl signs out at Heimdall too (null when Heimdall cannot be reached). */
+  logout: () => request<{ logoutUrl: string | null }>('POST', '/api/auth/logout'),
 }
 
 export const users = {
   list: () => request<User[]>('GET', '/api/users'),
-  create: async (username: string, password: string, role: Role) => {
-    const encrypt = await challenge()
-    return request<void>('POST', '/api/users', { username, credential: await encrypt(password), role })
-  },
-  setPassword: async (username: string, password: string) => {
-    const encrypt = await challenge()
-    return request<void>('PUT', `/api/users/${encodeURIComponent(username)}/password`, { credential: await encrypt(password) })
-  },
-  setRole: (username: string, role: Role) => request<void>('PUT', `/api/users/${encodeURIComponent(username)}/role`, { role }),
-  remove: (username: string) => request<void>('DELETE', `/api/users/${encodeURIComponent(username)}`),
+  add: (sub: string, role: Role, note: string) => request<void>('POST', '/api/users', { sub, role, note }),
+  setRole: (sub: string, role: Role) => request<void>('PUT', `/api/users/${encodeURIComponent(sub)}/role`, { role }),
+  remove: (sub: string) => request<void>('DELETE', `/api/users/${encodeURIComponent(sub)}`),
 }
 
 const call = <T>(path: string, init?: { method: string }) => request<T>(init?.method ?? 'GET', `/api${path}`)

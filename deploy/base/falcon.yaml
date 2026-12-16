@@ -83,10 +83,16 @@ spec:
             # ERS_KEY, the access key of Falcon's ERS registration (`make ers-key`). Optional: without it Falcon
             # runs and says so, but reads nothing.
             - secretRef: {name: falcon-ers-key, optional: true}
-            # FALCON_ADMIN_PASSWORD / FALCON_VIEWER_PASSWORD for the first logins (the overlay makes this Secret).
-            - secretRef: {name: falcon-logins}
+            # FALCON_OIDC_CLIENT_SECRET: Falcon's client secret at Heimdall (`make heimdall-secret`). Optional so the
+            # pod still starts without it; sign-in then fails with a message in the log.
+            - secretRef: {name: falcon-heimdall, optional: true}
           env:
             - {name: ERS_URL, value: ERS}   # set by the overlay
+            # Sign-in with Heimdall: its issuer (what browsers use), its in-cluster address, and Falcon's own address
+            # for the redirect back. Set by the overlay.
+            - {name: HEIMDALL_ISSUER, value: ISSUER}
+            - {name: HEIMDALL_URL, value: HEIMDALL}
+            - {name: FALCON_PUBLIC_URL, value: PUBLIC}
           readinessProbe:
             httpGet: {path: /readyz, port: http}
             periodSeconds: 5
