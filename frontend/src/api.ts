@@ -144,33 +144,58 @@ async function challenge(): Promise<(password: string) => Promise<string>> {
 }
 
 export type Role = 'viewer' | 'admin'
+/** password: a Falcon login (username or email + password); heimdall: a Heimdall account, by its sub. */
+export type Kind = 'password' | 'heimdall'
 
+/** The signed-in user and its Falcon role. */
 export interface Me {
+  id: string
+  kind: Kind
+  /** The login name, or for Heimdall preferred_username (the sub until the first sign-in tells it). */
   username: string
+  name: string | null
+  email: string | null
+  /** Heimdall accounts only: the account id ("sub" in its ID token). */
+  sub: string | null
   role: Role
+  /** Heimdall's address, for "manage your account". */
+  heimdall: string
 }
 
 export interface User {
-  username: string
+  id: string
+  kind: Kind
   role: Role
+  username: string | null
+  email: string | null
+  name: string | null
+  sub: string | null
+  note: string | null
   createdAt: string
+  lastLoginAt: string | null
   locked: boolean
 }
 
-/** Development only (FALCON_DEV_LOGIN): logins offered on the sign-in page. */
+/** Development only (FALCON_DEV_LOGIN): password logins offered on the sign-in page. */
 export interface DevAccount {
   username: string
   role: Role
   password: string
 }
 
+/** Starts sign-in with Heimdall: a full page load, Heimdall sends the browser back to /api/auth/callback. */
+export const HEIMDALL_SIGN_IN_URL = '/api/auth/heimdall'
+
 export const auth = {
   me: () => request<Me>('GET', '/api/auth/me'),
-  login: async (username: string, password: string) => {
+  options: () => request<{ password: boolean; heimdall: boolean }>('GET', '/api/auth/options'),
+  /** `login`: a username, or the email of a password login. */
+  login: async (login: string, password: string) => {
     const encrypt = await challenge()
-    return request<Me>('POST', '/api/auth/login', { username, credential: await encrypt(password) })
+    return request<Me>('POST', '/api/auth/login', { login, credential: await encrypt(password) })
   },
-  logout: () => request<void>('POST', '/api/auth/logout'),
+  /** Ends the Falcon session; after a Heimdall sign-in, logoutUrl signs out at Heimdall too. */
+  logout: () => request<{ logoutUrl: string | null }>('POST', '/api/auth/logout'),
   /** Both passwords are encrypted under the same single-use nonce; the request holds only ciphertext. */
   changePassword: async (current: string, next: string) => {
     const encrypt = await challenge()
@@ -182,16 +207,18 @@ export const auth = {
 
 export const users = {
   list: () => request<User[]>('GET', '/api/users'),
-  create: async (username: string, password: string, role: Role) => {
+  addPassword: async (u: { username: string; email: string; name: string; password: string; role: Role }) => {
     const encrypt = await challenge()
-    return request<void>('POST', '/api/users', { username, credential: await encrypt(password), role })
+    const { password, ...rest } = u
+    return request<void>('POST', '/api/users', { kind: 'password', ...rest, credential: await encrypt(password) })
   },
-  setPassword: async (username: string, password: string) => {
+  addHeimdall: (sub: string, role: Role, note: string) => request<void>('POST', '/api/users', { kind: 'heimdall', sub, role, note }),
+  setPassword: async (id: string, password: string) => {
     const encrypt = await challenge()
-    return request<void>('PUT', `/api/users/${encodeURIComponent(username)}/password`, { credential: await encrypt(password) })
+    return request<void>('PUT', `/api/users/${encodeURIComponent(id)}/password`, { credential: await encrypt(password) })
   },
-  setRole: (username: string, role: Role) => request<void>('PUT', `/api/users/${encodeURIComponent(username)}/role`, { role }),
-  remove: (username: string) => request<void>('DELETE', `/api/users/${encodeURIComponent(username)}`),
+  setRole: (id: string, role: Role) => request<void>('PUT', `/api/users/${encodeURIComponent(id)}/role`, { role }),
+  remove: (id: string) => request<void>('DELETE', `/api/users/${encodeURIComponent(id)}`),
 }
 
 const call = <T>(path: string, init?: { method: string }) => request<T>(init?.method ?? 'GET', `/api${path}`)

@@ -24,7 +24,14 @@ export default function App() {
   const [notice, setNotice] = useState<string>()
 
   useEffect(() => {
-    auth.me().then(setMe).catch(() => setMe(null))
+    auth
+      .me()
+      .then((m) => {
+        // Back from Heimdall: drop ?signin=… / ?sub=… from the address once signed in.
+        if (readQuery('signin')) writeQuery({ signin: '', sub: '' })
+        setMe(m)
+      })
+      .catch(() => setMe(null))
     const signedOut = () => {
       setMe(null)
       setNotice('Your session ended. Please sign in again.')
@@ -53,13 +60,19 @@ export default function App() {
     )
   return (
     <Console
-      key={me.username}
+      key={me.id}
       me={me}
       onSignOut={() => {
-        void auth.logout().finally(() => {
-          setNotice(undefined)
-          setMe(null)
-        })
+        // Sign out of Falcon; after a Heimdall sign-in also of Heimdall (it sends the browser back here), otherwise
+        // "Sign in with Heimdall" would let the same person straight back in.
+        void auth
+          .logout()
+          .then(({ logoutUrl }) => {
+            if (logoutUrl) window.location.assign(logoutUrl)
+            else setMe(null)
+          })
+          .catch(() => setMe(null))
+          .finally(() => setNotice(undefined))
       }}
     />
   )

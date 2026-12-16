@@ -11,12 +11,12 @@ export const TITLES: Record<View, string> = {
   events: 'Events',
   registration: 'ERS registration',
   users: 'Users',
-  account: 'Change password',
+  account: 'Account',
 }
 
 type NavItem = { id: View; glyph: string; hint: string }
 
-const ADMIN_NAV: NavItem[] = [{ id: 'users', glyph: '⚇', hint: 'Logins and roles' }]
+const ADMIN_NAV: NavItem[] = [{ id: 'users', glyph: '⚇', hint: 'Who may use Falcon, and as what' }]
 
 const NAV: NavItem[] = [
   { id: 'dashboard', glyph: '◰', hint: 'Events received over time, merchants, amounts' },
@@ -154,13 +154,13 @@ export default function Sidebar({
               {me.username}
               <span className={`tag role ${admin ? 'accent' : ''}`}>{me.role}</span>
             </div>
-            <div className="sb-user-cap">{admin ? 'Full access & logins' : 'Read-only access'}</div>
+            <div className="sb-user-cap">{admin ? 'Full access & users' : 'Read-only access'}</div>
           </div>
         </div>
         {collapsed ? <ThemeToggle /> : <ThemeSwitch />}
         <div className="sb-actions">
           <button className={view === 'account' ? 'active' : ''} onClick={() => onView('account')}>
-            Password
+            Account
           </button>
           <button className="sb-signout" onClick={onSignOut}>
             Sign out

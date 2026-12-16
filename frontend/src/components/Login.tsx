@@ -1,17 +1,34 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { auth, type DevAccount, type Me } from '../api'
+import { auth, HEIMDALL_SIGN_IN_URL, type DevAccount, type Me } from '../api'
 import { ThemeSwitch } from '../theme'
 
-/** The only page shown until someone signs in (same as PGaas). */
+/** Why the last Heimdall sign-in came back without a session (?signin=… from /api/auth/callback). */
+const MESSAGES: Record<string, string> = {
+  cancelled: 'Sign-in was cancelled at Heimdall.',
+  expired: 'That sign-in expired or was opened in another browser: please try again.',
+  failed: 'Heimdall sign-in did not complete: please try again.',
+  unavailable: 'Heimdall cannot be reached right now: sign in with your password, or try again in a moment.',
+}
+
+/** The only page shown until someone signs in: a Falcon password login, or "Sign in with Heimdall". */
 export default function Login({ onLogin, notice }: { onLogin: (me: Me) => void; notice?: string }) {
-  const [username, setUsername] = useState('')
+  const q = new URLSearchParams(window.location.search)
+  const reason = q.get('signin')
+  const sub = q.get('sub')
+
+  const [login, setLogin] = useState('')
   // The password is read from the field only at submit, never kept in React state, and cleared right away.
   const passwordRef = useRef<HTMLInputElement>(null)
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
+  const [heimdall, setHeimdall] = useState(false)
   const [devAccounts, setDevAccounts] = useState<DevAccount[]>([])
 
   useEffect(() => {
+    auth
+      .options()
+      .then((o) => setHeimdall(o.heimdall))
+      .catch(() => setHeimdall(false))
     auth.devAccounts().then(setDevAccounts)
   }, [])
 
@@ -20,7 +37,7 @@ export default function Login({ onLogin, notice }: { onLogin: (me: Me) => void; 
     const field = passwordRef.current
     const secret = field?.value ?? ''
     if (field) field.value = ''
-    await signIn(username.trim(), secret)
+    await signIn(login.trim(), secret)
   }
 
   async function signIn(name: string, secret: string) {
@@ -35,6 +52,23 @@ export default function Login({ onLogin, notice }: { onLogin: (me: Me) => void; 
     }
   }
 
+  const banner = error ? (
+    <div role="alert" className="banner bad">
+      {error}
+    </div>
+  ) : reason === 'not-allowed' ? (
+    <div role="alert" className="banner bad">
+      Your Heimdall account is not in Falcon yet. Ask a Falcon admin to add it with this id:
+      <code className="sub-id">{sub}</code>
+    </div>
+  ) : reason ? (
+    <div role="alert" className="banner bad">
+      {MESSAGES[reason] ?? MESSAGES.failed}
+    </div>
+  ) : notice ? (
+    <div className="banner warn">{notice}</div>
+  ) : null
+
   return (
     <div className="login-screen">
       <ThemeSwitch className="login-theme" />
@@ -48,15 +82,10 @@ export default function Login({ onLogin, notice }: { onLogin: (me: Me) => void; 
             <div className="muted small">Card-swipe consumer: events from EDS, read through ERS</div>
           </div>
         </div>
-        {notice && !error && <div className="banner warn">{notice}</div>}
-        {error && (
-          <div role="alert" className="banner bad">
-            {error}
-          </div>
-        )}
+        {banner}
         <label className="field">
-          <span>Username</span>
-          <input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" autoCapitalize="none" spellCheck={false} required autoFocus disabled={pending} />
+          <span>Username or email</span>
+          <input value={login} onChange={(e) => setLogin(e.target.value)} autoComplete="username" autoCapitalize="none" spellCheck={false} required autoFocus disabled={pending} />
         </label>
         <label className="field">
           <span>Password</span>
@@ -65,7 +94,22 @@ export default function Login({ onLogin, notice }: { onLogin: (me: Me) => void; 
         <button className="primary" type="submit" disabled={pending}>
           {pending ? 'Signing in…' : 'Sign in'}
         </button>
-        <p className="muted small login-note">Ask a Falcon admin for an account. Five wrong passwords lock it for 15 minutes.</p>
+        {heimdall && (
+          <>
+            <div className="login-or" aria-hidden="true">
+              <span>or</span>
+            </div>
+            <a className="button sso" href={HEIMDALL_SIGN_IN_URL} aria-disabled={pending}>
+              <span className="sso-mark" aria-hidden="true">
+                ᚺ
+              </span>
+              Sign in with Heimdall
+            </a>
+          </>
+        )}
+        <p className="muted small login-note">
+          Ask a Falcon admin for an account{heimdall ? ', or to let your Heimdall account in' : ''}. Five wrong passwords lock a login for 15 minutes.
+        </p>
         {devAccounts.length > 0 && (
           <div className="dev-login">
             <div className="dev-login-head">
@@ -79,7 +123,7 @@ export default function Login({ onLogin, notice }: { onLogin: (me: Me) => void; 
                 key={a.username}
                 disabled={pending}
                 onClick={() => {
-                  setUsername(a.username)
+                  setLogin(a.username)
                   void signIn(a.username, a.password)
                 }}
               >
