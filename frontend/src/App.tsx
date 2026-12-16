@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, auth, SIGNED_OUT, type Me } from './api'
 import DashboardView from './components/DashboardView'
 import EventsView from './components/EventsView'
+import SpendingView from './components/SpendingView'
 import Login from './components/Login'
 import RegistrationView from './components/RegistrationView'
 import Sidebar, { STATE_LABEL, TITLES, consumerTone, type View } from './components/Sidebar'
@@ -13,7 +14,7 @@ import { readQuery, usePoll, writeQuery } from './hooks'
 function initialView(admin: boolean): View {
   const v = readQuery('view')
   if (v === 'users') return admin ? v : 'dashboard'
-  return v === 'events' || v === 'registration' || v === 'account' ? v : 'dashboard'
+  return v === 'spending' || v === 'events' || v === 'registration' || v === 'account' ? v : 'dashboard'
 }
 
 /** Sign-in gate, as in EDS and PGaas: the console is only rendered for a signed-in user. */
@@ -158,6 +159,7 @@ function Console({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
         {c?.state === 'ERROR' && <div className="banner bad">{c.error}</div>}
 
         {view === 'dashboard' && <DashboardView openEvents={() => setView('events')} />}
+        {view === 'spending' && <SpendingView />}
         {view === 'events' && <EventsView />}
         {view === 'registration' && <RegistrationView status={s} />}
         {view === 'users' && admin && <UsersView me={me} notify={notify} />}

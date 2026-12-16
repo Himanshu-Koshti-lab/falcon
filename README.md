@@ -18,6 +18,16 @@ generator ──► card-swipes ──► EDS (validate) ──► card-swipes-a
 
 Stack: Node + Express 5, `pg`, React 19 + Vite, the same design system as EDS, ERS, Hawkeye and Red Skull (sky accent).
 
+## Screenshots
+
+| Swipes per month | Spend per month |
+|---|---|
+| ![Spending view, swipes per month](docs/screenshots/spending-swipes-light.png) | ![Spending view, spend per month with tooltip](docs/screenshots/spending-spend-hover.png) |
+
+![Spend breakdown by category, monthly](docs/screenshots/spending-breakdown-monthly-dark.png)
+
+More in [docs/screenshots.md](docs/screenshots.md).
+
 ## Run it
 
 In kind (namespace `product-dev`, next to EDS and ERS):
@@ -42,3 +52,4 @@ open http://localhost:5177.
 | [docs/configuration.md](docs/configuration.md) | Environment variables |
 | [docs/api.md](docs/api.md) | The HTTP API the UI uses |
 | [docs/development.md](docs/development.md) | Ports, layout, tests, releasing |
+| [docs/screenshots.md](docs/screenshots.md) | What the UI looks like |
