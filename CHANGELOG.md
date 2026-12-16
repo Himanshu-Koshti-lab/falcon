@@ -1,17 +1,18 @@
 # Changelog
 
-## Unreleased
+## 4.0.0 — 2026-12-17
 
-### Removed
+People sign in with a Falcon password login **or with Heimdall**; signing out of Falcon leaves Heimdall signed in,
+like apps that use "Sign in with Google". New **Spending** view with a spend breakdown by category.
+
+### Breaking
 - **Quick login**: the sign-in page no longer lists the dev password logins with their passwords.
   `FALCON_DEV_LOGIN` and `GET /api/auth/dev-accounts` are gone. Sign in with the username and password, or with
   Heimdall.
-
-### Changed
-- **Sign out ends the Falcon session only**, like apps that use "Sign in with Google"; the Heimdall session stays.
-  After a Heimdall sign-in the sign-in page says who is still signed in at Heimdall and offers **Sign out of Heimdall
-  too** (`GET /api/auth/heimdall-logout`). With Heimdall's account chooser, signing in again asks "Continue as …?".
-  `POST /api/auth/logout` answers `{heimdallSession}` instead of `{logoutUrl}`.
+- Migration `004_password_and_heimdall.sql` moves users to one table keyed by an id (`kind` password or heimdall)
+  and sessions to that id. Password logins are kept with their passwords; **everyone is signed out once**.
+- API: users are addressed by id (`/api/users/{id}`), `POST /api/auth/login` takes `login` (username or email),
+  `POST /api/auth/logout` answers `{heimdallSession}`.
 
 ### Added
 - **Spending view**: swipes and spend per calendar month, stacked by category (Grocery, Dining, Fuel, Travel, Health,
@@ -35,9 +36,9 @@
   `falcon-heimdall`, `make heimdall-secret`), `FALCON_PUBLIC_URL`, `FALCON_ADMINS`, `FALCON_VIEWERS`.
 
 ### Changed
-- Migration `004_password_and_heimdall.sql` moves users to one table keyed by an id (`kind` password or heimdall)
-  and sessions to that id. Password logins are kept with their passwords; **everyone is signed out once**.
-- API: users are addressed by id (`/api/users/{id}`), `POST /api/auth/login` takes `login` (username or email).
+- **Sign out ends the Falcon session only**, like apps that use "Sign in with Google"; the Heimdall session stays.
+  After a Heimdall sign-in the sign-in page says who is still signed in at Heimdall and offers **Sign out of Heimdall
+  too** (`GET /api/auth/heimdall-logout`). With Heimdall's account chooser, signing in again asks "Continue as …?".
 
 ## 3.0.0 — 2026-12-13
 
