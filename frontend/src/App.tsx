@@ -63,16 +63,12 @@ export default function App() {
       key={me.id}
       me={me}
       onSignOut={() => {
-        // Sign out of Falcon; after a Heimdall sign-in also of Heimdall (it sends the browser back here), otherwise
-        // "Sign in with Heimdall" would let the same person straight back in.
-        void auth
-          .logout()
-          .then(({ logoutUrl }) => {
-            if (logoutUrl) window.location.assign(logoutUrl)
-            else setMe(null)
-          })
-          .catch(() => setMe(null))
-          .finally(() => setNotice(undefined))
+        // Sign out of Falcon only, like apps that use "Sign in with Google". After a Heimdall sign-in the sign-in page
+        // says who is still signed in at Heimdall and offers "Sign out of Heimdall too".
+        void auth.logout().finally(() => {
+          setNotice(undefined)
+          setMe(null)
+        })
       }}
     />
   )

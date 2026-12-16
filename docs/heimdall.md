@@ -72,9 +72,19 @@ Locally (`make backend`/`make run`) both are `http://localhost:8196` and the sec
 
 ## Signing out
 
-**Sign out** after a Heimdall sign-in ends the Falcon session and then sends the browser to Heimdall's end-session endpoint (with the ID token
-as `id_token_hint`), which ends the Heimdall session too and returns to Falcon. Otherwise "Sign in with Heimdall" would
-let the same person straight back in without a password.
+Like apps that use "Sign in with Google": **Sign out** ends the **Falcon** session only. The Heimdall session stays,
+so Heimdall itself and other apps keep working.
+
+- After a Heimdall sign-in, the sign-in page then says *"Signed out of Falcon. You're still signed in to Heimdall as
+  rhea.winter"*, with **Sign out of Heimdall too** for shared computers. That link goes through Heimdall's
+  end-session endpoint (`GET /api/auth/heimdall-logout` → `/connect/logout` with the ID token as `id_token_hint`),
+  which ends the Heimdall session and returns to Falcon. Falcon keeps that ID token in an HttpOnly cookie
+  (`FALCON_HEIMDALL_HINT`, path `/api/auth`, one hour) only for this; a new sign-in clears it.
+- "Sign in with Heimdall" while still signed in there shows Heimdall's **account chooser**: *Continue as Rhea Winter*
+  (no password) or *Use another account*.
+- Falcon cannot see whether the Heimdall session is still alive (it may have ended there meanwhile); the note is what
+  was true at sign-out.
+- After a password sign-in, Sign out just signs out of Falcon; there is no Heimdall note.
 
 ## When it fails
 

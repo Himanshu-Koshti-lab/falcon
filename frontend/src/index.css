@@ -628,3 +628,5 @@ a.button:focus-visible { outline: 2px solid var(--accent-line); outline-offset: 
 .seg { display: flex; gap: 4px; padding: 3px; border: 1px solid var(--line); border-radius: 8px; background: var(--card2); }
 .seg button { flex: 1; border-color: transparent; background: none; }
 .seg button.active { background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent-text); }
+.banner.signed-out { display: flex; flex-direction: column; gap: 6px; }
+.banner.signed-out a { font-weight: 600; align-self: flex-start; color: inherit; text-decoration: underline; text-underline-offset: 3px; }

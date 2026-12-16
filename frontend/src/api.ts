@@ -183,19 +183,30 @@ export interface DevAccount {
   password: string
 }
 
+export interface SignInOptions {
+  password: boolean
+  /** Whether "Sign in with Heimdall" is offered. */
+  heimdall: boolean
+  /** After signing out of Falcon: who was signed in with Heimdall, likely still signed in there. */
+  heimdallSession: { username: string } | null
+}
+
+/** "Sign out of Heimdall too": a full page load through Heimdall's end-session endpoint, back to Falcon. */
+export const HEIMDALL_SIGN_OUT_URL = '/api/auth/heimdall-logout'
+
 /** Starts sign-in with Heimdall: a full page load, Heimdall sends the browser back to /api/auth/callback. */
 export const HEIMDALL_SIGN_IN_URL = '/api/auth/heimdall'
 
 export const auth = {
   me: () => request<Me>('GET', '/api/auth/me'),
-  options: () => request<{ password: boolean; heimdall: boolean }>('GET', '/api/auth/options'),
+  options: () => request<SignInOptions>('GET', '/api/auth/options'),
   /** `login`: a username, or the email of a password login. */
   login: async (login: string, password: string) => {
     const encrypt = await challenge()
     return request<Me>('POST', '/api/auth/login', { login, credential: await encrypt(password) })
   },
-  /** Ends the Falcon session; after a Heimdall sign-in, logoutUrl signs out at Heimdall too. */
-  logout: () => request<{ logoutUrl: string | null }>('POST', '/api/auth/logout'),
+  /** Ends the Falcon session only; after a Heimdall sign-in it names the account still signed in at Heimdall. */
+  logout: () => request<{ heimdallSession: { username: string } | null }>('POST', '/api/auth/logout'),
   /** Both passwords are encrypted under the same single-use nonce; the request holds only ciphertext. */
   changePassword: async (current: string, next: string) => {
     const encrypt = await challenge()

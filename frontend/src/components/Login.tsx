@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { auth, HEIMDALL_SIGN_IN_URL, type DevAccount, type Me } from '../api'
+import { auth, HEIMDALL_SIGN_IN_URL, HEIMDALL_SIGN_OUT_URL, type DevAccount, type Me } from '../api'
 import { ThemeSwitch } from '../theme'
 
 /** Why the last Heimdall sign-in came back without a session (?signin=… from /api/auth/callback). */
@@ -22,12 +22,16 @@ export default function Login({ onLogin, notice }: { onLogin: (me: Me) => void; 
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
   const [heimdall, setHeimdall] = useState(false)
+  const [heimdallUser, setHeimdallUser] = useState<string | null>(null)
   const [devAccounts, setDevAccounts] = useState<DevAccount[]>([])
 
   useEffect(() => {
     auth
       .options()
-      .then((o) => setHeimdall(o.heimdall))
+      .then((o) => {
+        setHeimdall(o.heimdall)
+        setHeimdallUser(o.heimdallSession?.username ?? null)
+      })
       .catch(() => setHeimdall(false))
     auth.devAccounts().then(setDevAccounts)
   }, [])
@@ -67,6 +71,15 @@ export default function Login({ onLogin, notice }: { onLogin: (me: Me) => void; 
     </div>
   ) : notice ? (
     <div className="banner warn">{notice}</div>
+  ) : heimdallUser ? (
+    <div role="status" className="banner ok signed-out">
+      <span>
+        Signed out of Falcon. You&apos;re still signed in to Heimdall as <b>{heimdallUser}</b>.
+      </span>
+      <a href={HEIMDALL_SIGN_OUT_URL} title="On a shared computer: also end the Heimdall session, so the next person has to type a password">
+        Sign out of Heimdall too
+      </a>
+    </div>
   ) : null
 
   return (
