@@ -5,8 +5,7 @@ pause/resume the consumer and manage users):
 
 - **Password**: Falcon's own logins, username **or email** + password (bcrypt, sent only RSA-encrypted, five wrong
   passwords lock a login for 15 minutes). The first admin and viewer come from `FALCON_ADMIN_PASSWORD` /
-  `FALCON_VIEWER_PASSWORD`; kind dev: `admin` / `admin-dev-password`, `viewer` / `viewer-dev-password`, with one-click
-  dev logins (`FALCON_DEV_LOGIN`).
+  `FALCON_VIEWER_PASSWORD`; kind dev: `admin` / `admin-dev-password`, `viewer` / `viewer-dev-password`.
 - **Sign in with Heimdall**: a [Heimdall](https://github.com/Himanshu-Koshti-lab/heimdall) account (OpenID Connect,
   authorization code flow with PKCE); Falcon keeps no password for it. The button shows only when
   `FALCON_OIDC_CLIENT_SECRET` is set.

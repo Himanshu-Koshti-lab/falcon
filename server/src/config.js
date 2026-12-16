@@ -56,9 +56,6 @@ export const config = {
     sessionMaxHours: int('FALCON_SESSION_MAX_HOURS', 12),
     // Mark the session cookie Secure. Turn on when Falcon is served over HTTPS behind a proxy.
     secureCookie: process.env.FALCON_SECURE_COOKIE === 'true',
-    // DEVELOPMENT ONLY: the sign-in page lists the seeded password logins with their passwords (while those still
-    // match) for one-click sign-in. Never where others can reach Falcon.
-    devLogin: process.env.FALCON_DEV_LOGIN === 'true',
   },
   publicDir: process.env.FALCON_PUBLIC_DIR ?? new URL('../../frontend/dist', import.meta.url).pathname,
 }

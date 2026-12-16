@@ -16,7 +16,6 @@ Everything is an environment variable.
 | `FALCON_ADMIN_PASSWORD` | (none) | Its password (12+ characters). kind: Secret `falcon-logins` |
 | `FALCON_VIEWER_USERNAME` | `viewer` | A read-only password login, created the same way (optional) |
 | `FALCON_VIEWER_PASSWORD` | (none) | Its password. Logins that exist are never changed from here: change passwords in the UI |
-| `FALCON_DEV_LOGIN` | `false` | **Development only**: the sign-in page lists the seeded password logins with their passwords for one-click sign-in. On in `make backend`/`make run` and the kind dev overlay |
 | `HEIMDALL_ISSUER` | `http://localhost:8196` | Heimdall's issuer: where browsers go to sign in, and the `iss` Falcon checks in ID tokens ([sign-in](heimdall.md)) |
 | `HEIMDALL_URL` | (the issuer) | Another address of the same Heimdall for Falcon's own calls (discovery, token, keys). kind: `http://heimdall.infra-dev.svc.cluster.local:8096` |
 | `FALCON_OIDC_CLIENT_ID` | `falcon` | Falcon's client ID at Heimdall |

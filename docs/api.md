@@ -14,7 +14,6 @@ text: the browser encrypts `nonce + "\n" + password` with RSA-OAEP/SHA-256 under
 | `GET /api/auth/options` | `{password: true, heimdall, heimdallSession}`: whether the Heimdall button is offered, and after signing out of Falcon who is still signed in at Heimdall (`{username}` or null) (public) |
 | `GET /api/auth/challenge` | `{publicKey, nonce, algorithm, expiresInSeconds}`; the nonce lasts 60 s and works once (public) |
 | `POST /api/auth/login` `{login, credential}` | `login` is a username or the email of a password login. The user and the session cookie. Five wrong passwords in a row lock the login for 15 minutes (public) |
-| `GET /api/auth/dev-accounts` | Only with `FALCON_DEV_LOGIN=true`: the seeded password logins and passwords, for one-click sign-in. 404 otherwise (public) |
 | `GET /api/auth/heimdall` | Redirects the browser to Heimdall (code flow with PKCE); a page load, not an XHR (public) |
 | `GET /api/auth/callback?code&state` | Where Heimdall sends the browser back: checks the ID token, starts the session, redirects to `/`. On failure redirects to `/?signin=cancelled\|expired\|failed\|unavailable\|not-allowed` (with `&sub=` for not-allowed) (public) |
 | `POST /api/auth/logout` | Ends the Falcon session only; answers `{heimdallSession}` (`{username}` after a Heimdall sign-in, else null) (public) |
