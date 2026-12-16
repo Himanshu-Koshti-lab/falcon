@@ -176,13 +176,6 @@ export interface User {
   locked: boolean
 }
 
-/** Development only (FALCON_DEV_LOGIN): password logins offered on the sign-in page. */
-export interface DevAccount {
-  username: string
-  role: Role
-  password: string
-}
-
 export interface SignInOptions {
   password: boolean
   /** Whether "Sign in with Heimdall" is offered. */
@@ -212,8 +205,6 @@ export const auth = {
     const encrypt = await challenge()
     return request<void>('POST', '/api/auth/password', { current: await encrypt(current), next: await encrypt(next) })
   },
-  /** [] when dev login is off (the server answers 404). */
-  devAccounts: () => request<DevAccount[]>('GET', '/api/auth/dev-accounts').catch(() => [] as DevAccount[]),
 }
 
 export const users = {

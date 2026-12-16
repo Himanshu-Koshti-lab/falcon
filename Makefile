@@ -15,8 +15,8 @@ install:
 ## ERS: the kind port-forward (`make port-forward` in the ERS repo, localhost:8198) and your key in ERS_KEY:
 ##   ERS_KEY=ers_… make backend
 ERS_URL ?= http://localhost:8198
-## Development password logins, shown on the sign-in page for one-click sign-in (FALCON_DEV_LOGIN). Created on first start.
-DEV_LOGINS ?= FALCON_DEV_LOGIN=true FALCON_ADMIN_PASSWORD=admin-dev-password FALCON_VIEWER_PASSWORD=viewer-dev-password
+## Development password logins (admin and viewer), created on first start.
+DEV_LOGINS ?= FALCON_ADMIN_PASSWORD=admin-dev-password FALCON_VIEWER_PASSWORD=viewer-dev-password
 ## Sign-in with Heimdall: the kind Heimdall (`make port-forward` in the Heimdall repo, localhost:8196), the same
 ## client secret as in kind (read from the Secret falcon-heimdall), the dev admin and viewer by their Heimdall "sub".
 ## Open Falcon on Vite's address (5177) for `make backend`, on 8099 for `make run`: that is where Heimdall sends you back.

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { auth, HEIMDALL_SIGN_IN_URL, HEIMDALL_SIGN_OUT_URL, type DevAccount, type Me } from '../api'
+import { auth, HEIMDALL_SIGN_IN_URL, HEIMDALL_SIGN_OUT_URL, type Me } from '../api'
 import { ThemeSwitch } from '../theme'
 
 /** Why the last Heimdall sign-in came back without a session (?signin=… from /api/auth/callback). */
@@ -23,7 +23,6 @@ export default function Login({ onLogin, notice }: { onLogin: (me: Me) => void; 
   const [pending, setPending] = useState(false)
   const [heimdall, setHeimdall] = useState(false)
   const [heimdallUser, setHeimdallUser] = useState<string | null>(null)
-  const [devAccounts, setDevAccounts] = useState<DevAccount[]>([])
 
   useEffect(() => {
     auth
@@ -33,7 +32,6 @@ export default function Login({ onLogin, notice }: { onLogin: (me: Me) => void; 
         setHeimdallUser(o.heimdallSession?.username ?? null)
       })
       .catch(() => setHeimdall(false))
-    auth.devAccounts().then(setDevAccounts)
   }, [])
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -123,37 +121,6 @@ export default function Login({ onLogin, notice }: { onLogin: (me: Me) => void; 
         <p className="muted small login-note">
           Ask a Falcon admin for an account{heimdall ? ', or to let your Heimdall account in' : ''}. Five wrong passwords lock a login for 15 minutes.
         </p>
-        {devAccounts.length > 0 && (
-          <div className="dev-login">
-            <div className="dev-login-head">
-              <span className="tag accent">dev</span>
-              <span className="muted small">Quick login · FALCON_DEV_LOGIN is on</span>
-            </div>
-            {devAccounts.map((a) => (
-              <button
-                type="button"
-                className="dev-account"
-                key={a.username}
-                disabled={pending}
-                onClick={() => {
-                  setLogin(a.username)
-                  void signIn(a.username, a.password)
-                }}
-              >
-                <span className="avatar small">{a.username.slice(0, 1).toUpperCase()}</span>
-                <span className="dev-cred">
-                  <span>
-                    <b>{a.username}</b>
-                    <span className={`tag role ${a.role === 'admin' ? 'accent' : ''}`}>{a.role}</span>
-                  </span>
-                  <code className="dev-login-pass">{a.password}</code>
-                </span>
-                <span className="dev-go">→</span>
-              </button>
-            ))}
-            <p className="muted small login-note">Development only: never turn this on where others can reach Falcon.</p>
-          </div>
-        )}
       </form>
     </div>
   )

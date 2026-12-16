@@ -6,7 +6,7 @@ resources:
   - namespace.yaml
   - ../../base
 # The first password logins, created on Falcon's first start: admin and viewer (read-only). These are the same
-# dev-only passwords as `make backend`; dev login (below) shows them on the sign-in page. A real environment would
+# dev-only passwords as `make backend`. A real environment would
 # create this Secret by hand instead of keeping passwords in git. Heimdall accounts are let in by sub (below).
 secretGenerator:
   - name: falcon-logins
@@ -35,7 +35,6 @@ patches:
               - name: falcon
                 env:
                   - {name: ERS_URL, value: "http://ers.product-dev.svc.cluster.local:8098"}
-                  - {name: FALCON_DEV_LOGIN, value: "true"}
                   # Sign-in with Heimdall (infra-dev). Browsers reach both apps through port-forwards, so the issuer
                   # and Falcon's public address are localhost ones; Falcon's own calls to Heimdall use its Service.
                   - {name: HEIMDALL_ISSUER, value: "http://localhost:8196"}

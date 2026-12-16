@@ -172,13 +172,6 @@ async function verify(login, password) {
   return u
 }
 
-/** Whether the password is this login's, without counting a failure. For the dev login list. */
-async function matches(username, password) {
-  if (!password || !fits(password)) return null
-  const { rows } = await pool.query(`SELECT username, role, password_hash FROM app_user WHERE kind = 'password' AND lower(username) = lower($1)`, [username])
-  return rows[0] && (await bcrypt.compare(password, rows[0].password_hash)) ? { username: rows[0].username, role: rows[0].role } : null
-}
-
 async function insert(sql, params, taken) {
   try {
     const res = await pool.query(sql, params)
@@ -307,7 +300,6 @@ export async function seedUsers() {
   const n = Number((await pool.query("SELECT count(*) AS n FROM app_user WHERE role = 'admin'")).rows[0].n)
   if (n === 0) throw new Error('No Falcon admin yet: set FALCON_ADMIN_PASSWORD (a password login) or FALCON_ADMINS (a Heimdall account\'s sub)')
   if (!heimdallEnabled()) console.warn('FALCON_OIDC_CLIENT_SECRET is not set: "Sign in with Heimdall" is off, only password logins work')
-  if (a.devLogin) console.warn('FALCON_DEV_LOGIN is on: the sign-in page shows the seeded logins with their passwords. Development only!')
 }
 
 // ---- Sessions ---------------------------------------------------------------------------------------------------
@@ -371,7 +363,6 @@ const PUBLIC = new Set([
   'GET /auth/csrf',
   'GET /auth/options',
   'GET /auth/challenge',
-  'GET /auth/dev-accounts',
   'POST /auth/login',
   'GET /auth/heimdall',
   'GET /auth/callback',
@@ -446,21 +437,6 @@ const clearHint = (res) => res.clearCookie(HEIMDALL_HINT_COOKIE, { path: HINT_PA
 
 /** RSA public key + single-use nonce; the browser encrypts nonce + "\n" + password with them. */
 authApi.get('/auth/challenge', (_req, res) => res.json(challenge()))
-
-/** Development only (FALCON_DEV_LOGIN=true): the seeded password logins with their passwords, while those still match. */
-authApi.get('/auth/dev-accounts', async (_req, res) => {
-  if (!config.auth.devLogin) throw new HttpError(404, 'Not found')
-  const a = config.auth
-  const out = []
-  for (const [username, password] of [
-    [a.adminUsername, a.adminPassword],
-    [a.viewerUsername, a.viewerPassword],
-  ]) {
-    const u = await matches(username, password)
-    if (u) out.push({ ...u, password })
-  }
-  res.json(out)
-})
 
 /** `login` is a username or the email of a password login. */
 authApi.post('/auth/login', async (req, res) => {
