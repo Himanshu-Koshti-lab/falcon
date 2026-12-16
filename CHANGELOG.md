@@ -2,20 +2,22 @@
 
 ## Unreleased
 
-### Breaking
-- **Sign-in with Heimdall; Falcon keeps no passwords.** The sign-in page has one button, "Sign in with Heimdall"
-  (OpenID Connect, code flow with PKCE, Falcon as confidential client `falcon`). Users are Heimdall accounts, known by
-  their `sub`, each viewer or admin; only accounts on the Users list get in. Migration `004_heimdall_sign_in.sql`
-  drops the password logins and their sessions.
-- Gone: `FALCON_ADMIN_USERNAME`/`_PASSWORD`, `FALCON_VIEWER_USERNAME`/`_PASSWORD`, `FALCON_DEV_LOGIN`, the Secret
-  `falcon-logins`, `/api/auth/challenge`, `/api/auth/dev-accounts`, `/api/auth/password`, password endpoints under
-  `/api/users`. New: `HEIMDALL_ISSUER`, `HEIMDALL_URL`, `FALCON_OIDC_CLIENT_ID`, `FALCON_OIDC_CLIENT_SECRET` (Secret
-  `falcon-heimdall`, `make heimdall-secret`), `FALCON_PUBLIC_URL`, `FALCON_ADMINS`, `FALCON_VIEWERS` (subs).
+### Added
+- **Sign in with Heimdall**, next to the password logins. The sign-in page has the password form (username **or
+  email**) and, when `FALCON_OIDC_CLIENT_SECRET` is set, a "Sign in with Heimdall" button (OpenID Connect, code flow
+  with PKCE, Falcon as confidential client `falcon`). Heimdall accounts are let in by their `sub`, each viewer or
+  admin, from `FALCON_ADMINS` / `FALCON_VIEWERS` or the Users screen; someone not listed sees their sub on the sign-in
+  page. Sign-out after a Heimdall sign-in also ends the Heimdall session.
+- Password logins may have an email, which can be typed instead of the username.
+- Users screen: both kinds in one list ("Signs in with"), Add user as password login or Heimdall account. Account
+  screen: who you are; change password for password logins, a link to Heimdall for Heimdall accounts.
+- Settings: `HEIMDALL_ISSUER`, `HEIMDALL_URL`, `FALCON_OIDC_CLIENT_ID`, `FALCON_OIDC_CLIENT_SECRET` (Secret
+  `falcon-heimdall`, `make heimdall-secret`), `FALCON_PUBLIC_URL`, `FALCON_ADMINS`, `FALCON_VIEWERS`.
 
 ### Changed
-- Users screen: add a Heimdall account by its sub, change its role, remove it. Account screen: who you are signed in
-  as, with a link to Heimdall. Sign out also signs out at Heimdall (RP-initiated logout).
-- `bcryptjs` dependency removed.
+- Migration `004_password_and_heimdall.sql` moves users to one table keyed by an id (`kind` password or heimdall)
+  and sessions to that id. Password logins are kept with their passwords; **everyone is signed out once**.
+- API: users are addressed by id (`/api/users/{id}`), `POST /api/auth/login` takes `login` (username or email).
 
 ## 3.0.0 — 2026-12-13
 

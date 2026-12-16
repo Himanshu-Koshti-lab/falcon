@@ -1,9 +1,17 @@
 # Sign-in with Heimdall
 
-Falcon keeps no passwords. People sign in with their [Heimdall](https://github.com/Himanshu-Koshti-lab/heimdall)
-account (OpenID Connect, authorization code flow with PKCE), and Falcon decides only **who may use it and as what**:
-a list of Heimdall accounts, each **viewer** (read-only) or **admin** (also pause/resume the consumer and manage the
-list).
+Falcon's sign-in page offers two ways in, into one list of users, each **viewer** (read-only) or **admin** (also
+pause/resume the consumer and manage users):
+
+- **Password**: Falcon's own logins, username **or email** + password (bcrypt, sent only RSA-encrypted, five wrong
+  passwords lock a login for 15 minutes). The first admin and viewer come from `FALCON_ADMIN_PASSWORD` /
+  `FALCON_VIEWER_PASSWORD`; kind dev: `admin` / `admin-dev-password`, `viewer` / `viewer-dev-password`, with one-click
+  dev logins (`FALCON_DEV_LOGIN`).
+- **Sign in with Heimdall**: a [Heimdall](https://github.com/Himanshu-Koshti-lab/heimdall) account (OpenID Connect,
+  authorization code flow with PKCE); Falcon keeps no password for it. The button shows only when
+  `FALCON_OIDC_CLIENT_SECRET` is set.
+
+The rest of this page is about the Heimdall way.
 
 ```
 browser ──"Sign in with Heimdall"──▶ /api/auth/login ──302──▶ Heimdall :8196 (password, session there)
@@ -19,9 +27,9 @@ emails can change at Heimdall and are refreshed in Falcon at every sign-in; the 
 reused, so roles hang on it. **Never** grant a role from an email domain: sign-up at Heimdall is open and emails are not
 verified.
 
-- **First admin and viewer**: `FALCON_ADMINS` / `FALCON_VIEWERS` (comma-separated subs) are added at start-up when
-  Falcon does not know them yet. Falcon refuses to start without any admin.
-- **Everyone else**: an admin adds them on the **Users** screen by their sub. Someone who signs in before that sees
+- **First ones**: `FALCON_ADMINS` / `FALCON_VIEWERS` (comma-separated subs) are added at start-up when Falcon does not
+  know them yet. Falcon refuses to start without any admin, password login or Heimdall account.
+- **Everyone else**: an admin adds them on the **Users** screen (**Add user → Heimdall account**) by their sub. Someone who signs in before that sees
   "Your Heimdall account is not in Falcon yet" with their sub on the sign-in page, to pass to an admin.
 - Removing a user signs them out of Falcon at once; their Heimdall account stays.
 
@@ -64,7 +72,7 @@ Locally (`make backend`/`make run`) both are `http://localhost:8196` and the sec
 
 ## Signing out
 
-**Sign out** ends the Falcon session and then sends the browser to Heimdall's end-session endpoint (with the ID token
+**Sign out** after a Heimdall sign-in ends the Falcon session and then sends the browser to Heimdall's end-session endpoint (with the ID token
 as `id_token_hint`), which ends the Heimdall session too and returns to Falcon. Otherwise "Sign in with Heimdall" would
 let the same person straight back in without a password.
 
@@ -74,6 +82,7 @@ The sign-in page says what went wrong (`?signin=…`), and Falcon's log says why
 
 | Page says | Log / cause | Fix |
 |---|---|---|
+| (no Heimdall button) | `FALCON_OIDC_CLIENT_SECRET` is not set (start-up log says so) | `make heimdall-secret` |
 | Heimdall cannot be reached | `sign-in: … fetch failed`: Heimdall down, or wrong `HEIMDALL_URL` | `kubectl -n infra-dev get pods -l app.kubernetes.io/name=heimdall` |
 | Heimdall sign-in did not complete | `Heimdall answered 401 … invalid_client`: missing or wrong client secret | `make heimdall-secret` |
 | (Heimdall shows an error page instead) | `redirect_uri` not registered for this address | add it to the Falcon app at Heimdall |

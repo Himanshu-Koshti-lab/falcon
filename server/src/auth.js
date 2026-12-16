@@ -1,8 +1,11 @@
-// Sign-in with Heimdall (OIDC, see oidc.js). Falcon keeps no passwords. A user is a Heimdall account, known by its
-// "sub", with one of two Falcon roles (viewer: read-only; admin: also pause the consumer and manage users). Only
-// accounts an admin added (or FALCON_ADMINS / FALCON_VIEWERS listed) get in. Sessions live in the database behind an
-// HttpOnly cookie; every change needs the double-submit CSRF header.
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
+// Sign-in, two ways into one list of users, each with a Falcon role (viewer: read-only; admin: also pause the consumer
+// and manage users):
+//   - password: Falcon's own logins, username or email + password, as in EDS and PGaas. bcrypt hashes, a lock after 5
+//     wrong passwords, and passwords that travel only RSA-encrypted under a single-use nonce (see challenge());
+//   - Heimdall: "Sign in with Heimdall" (OIDC, see oidc.js), for Heimdall accounts an admin let in, known by their sub.
+// Sessions live in the database behind an HttpOnly cookie; every change needs the double-submit CSRF header.
+import { constants, createHash, generateKeyPairSync, privateDecrypt, randomBytes, timingSafeEqual } from 'node:crypto'
+import bcrypt from 'bcryptjs'
 import { Router } from 'express'
 import { config } from './config.js'
 import { pool } from './db.js'
@@ -20,11 +23,21 @@ const STATE_COOKIE = 'FALCON_OIDC_STATE'
 const CSRF_COOKIE = 'XSRF-TOKEN'
 const CSRF_HEADER = 'X-XSRF-TOKEN'
 const ROLES = ['viewer', 'admin']
-// Heimdall's subs are UUIDs; any OIDC sub is at most 255 ASCII characters, Falcon stores up to 64.
+const USERNAME = /^[a-z][a-z0-9._-]{2,31}$/
+const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,189}\.[^\s@]{2,}$/
+// Heimdall's subs are UUIDs; Falcon stores any printable ASCII sub up to 64 characters.
 const SUB = /^[\x21-\x7e]{1,64}$/
+const MAX_FAILURES = 5
+const LOCK_MINUTES = 15
+const BCRYPT_COST = 12
+const NONCE_SECONDS = 60
 
 const sha256 = (s) => createHash('sha256').update(s).digest('hex')
 const token = (bytes) => randomBytes(bytes).toString('base64url')
+// bcrypt reads only the first 72 bytes.
+const fits = (password) => Buffer.byteLength(password, 'utf8') <= 72
+// Compared against when the user does not exist, so a wrong username takes as long as a wrong password.
+const dummyHash = bcrypt.hashSync('falcon-no-such-user', BCRYPT_COST)
 
 function equal(a, b) {
   const x = Buffer.from(a ?? '')
@@ -32,7 +45,72 @@ function equal(a, b) {
   return x.length === y.length && x.length > 0 && timingSafeEqual(x, y)
 }
 
+const heimdallEnabled = () => Boolean(config.oidc.clientSecret)
+
+// ---- Encrypted passwords ----------------------------------------------------------------------------------------
+// The browser asks for a challenge (RSA public key + single-use nonce), encrypts `nonce + "\n" + password` with
+// RSA-OAEP/SHA-256 in Web Crypto and sends only the ciphertext. open() decrypts it and burns the nonce, so a captured
+// request cannot be replayed. Falcon runs as one replica: the key pair and nonces live in memory, and a restart only
+// makes an open sign-in page ask for a new challenge.
+
+const keys = generateKeyPairSync('rsa', { modulusLength: 2048 })
+const publicKey = keys.publicKey.export({ type: 'spki', format: 'der' }).toString('base64')
+const nonces = new Map() // sha256(nonce) → expires at (ms)
+
+function challenge() {
+  const now = Date.now()
+  for (const [k, t] of nonces) if (t < now) nonces.delete(k)
+  if (nonces.size > 10_000) throw new HttpError(400, 'Too many sign-in attempts at once: try again in a minute')
+  const nonce = token(24)
+  nonces.set(sha256(nonce), now + NONCE_SECONDS * 1000)
+  return { publicKey, nonce, algorithm: 'RSA-OAEP-256', expiresInSeconds: NONCE_SECONDS }
+}
+
+/** The passwords inside these ciphertexts, which must all carry the same unexpired nonce; the nonce is used up. */
+function open(...ciphertexts) {
+  let nonce = null
+  const passwords = ciphertexts.map((c) => {
+    if (typeof c !== 'string' || !c) throw new HttpError(400, 'Missing encrypted password')
+    let plain
+    try {
+      plain = privateDecrypt({ key: keys.privateKey, padding: constants.RSA_PKCS1_OAEP_PADDING, oaepHash: 'sha256' }, Buffer.from(c, 'base64')).toString('utf8')
+    } catch {
+      throw new HttpError(400, 'Cannot decrypt the password: reload the page and try again')
+    }
+    const nl = plain.indexOf('\n')
+    if (nl < 1) throw new HttpError(400, 'Malformed encrypted password')
+    const n = plain.slice(0, nl)
+    if (nonce === null) nonce = n
+    else if (!equal(nonce, n)) throw new HttpError(400, 'The encrypted passwords do not belong to the same challenge')
+    return plain.slice(nl + 1)
+  })
+  const expires = nonce === null ? undefined : nonces.get(sha256(nonce))
+  if (nonce !== null) nonces.delete(sha256(nonce))
+  if (expires === undefined || expires < Date.now()) throw new HttpError(400, 'The sign-in challenge expired or was already used: try again')
+  return passwords
+}
+
+function refusePlainText(...fields) {
+  if (fields.some((f) => f !== undefined && f !== null)) throw new HttpError(400, 'Send passwords encrypted with /api/auth/challenge, never in plain text')
+}
+
 // ---- Users ------------------------------------------------------------------------------------------------------
+
+function checkUsername(username) {
+  if (typeof username !== 'string' || !USERNAME.test(username)) {
+    throw new HttpError(400, "Username: 3-32 characters, lowercase letters, digits, '.', '_' or '-', starting with a letter")
+  }
+}
+
+function checkEmail(email) {
+  if (email === null) return null
+  if (typeof email !== 'string' || email.length > 254 || !EMAIL.test(email.trim())) throw new HttpError(400, 'That is not an email address')
+  return email.trim().toLowerCase()
+}
+
+function checkPassword(password) {
+  if (typeof password !== 'string' || password.length < 12 || !fits(password)) throw new HttpError(400, 'Password: at least 12 characters and at most 72 bytes')
+}
 
 function checkSub(sub) {
   if (typeof sub !== 'string' || !SUB.test(sub.trim())) throw new HttpError(400, 'Heimdall user id: the "sub" of the account, e.g. d2e88d69-8c14-4b96-957a-c94d840352c0')
@@ -44,31 +122,125 @@ function checkRole(role) {
 }
 
 const view = (r) => ({
-  sub: r.sub,
+  id: r.id,
+  kind: r.kind,
   role: r.role,
   username: r.username,
-  name: r.name,
   email: r.email,
+  name: r.name,
+  sub: r.sub,
   note: r.note,
   createdAt: r.created_at,
   lastLoginAt: r.last_login_at,
+  locked: r.locked_until !== null && new Date(r.locked_until) > new Date(),
 })
 
-async function addUser(sub, role, note) {
+/** The password user when the password matches and the account is not locked; counts the failure otherwise. */
+async function verify(login, password) {
+  const name = typeof login === 'string' ? login.trim().toLowerCase() : ''
+  if (!name || name.length > 254 || typeof password !== 'string' || !fits(password)) {
+    await bcrypt.compare('x', dummyHash)
+    return null
+  }
+  // A username, or the email of a password login.
+  const { rows } = await pool.query(
+    `SELECT * FROM app_user WHERE kind = 'password' AND (lower(username) = $1 OR lower(email) = $1) ORDER BY lower(username) = $1 DESC LIMIT 1`,
+    [name],
+  )
+  const u = rows[0]
+  if (!u) {
+    await bcrypt.compare(password, dummyHash)
+    return null
+  }
+  const ok = await bcrypt.compare(password, u.password_hash)
+  if (u.locked_until && new Date(u.locked_until) > new Date()) return null
+  if (!ok) {
+    // The fifth failure in a row locks the account for a while and starts the count again.
+    await pool.query(
+      `UPDATE app_user SET failed_logins = CASE WHEN failed_logins + 1 >= $2 THEN 0 ELSE failed_logins + 1 END,
+                           locked_until = CASE WHEN failed_logins + 1 >= $2 THEN now() + make_interval(mins => $3) ELSE locked_until END
+       WHERE id = $1`,
+      [u.id, MAX_FAILURES, LOCK_MINUTES],
+    )
+    return null
+  }
+  await pool.query('UPDATE app_user SET failed_logins = 0, locked_until = NULL, last_login_at = now() WHERE id = $1', [u.id])
+  return u
+}
+
+/** Whether the password is this login's, without counting a failure. For the dev login list. */
+async function matches(username, password) {
+  if (!password || !fits(password)) return null
+  const { rows } = await pool.query(`SELECT username, role, password_hash FROM app_user WHERE kind = 'password' AND lower(username) = lower($1)`, [username])
+  return rows[0] && (await bcrypt.compare(password, rows[0].password_hash)) ? { username: rows[0].username, role: rows[0].role } : null
+}
+
+async function insert(sql, params, taken) {
+  try {
+    const res = await pool.query(sql, params)
+    if (res.rowCount === 0) throw new HttpError(409, taken)
+  } catch (e) {
+    if (e.code === '23505') throw new HttpError(409, taken) // a unique index: username, email or sub taken
+    throw e
+  }
+}
+
+async function createPasswordUser({ username, email = null, password, role, name = null }) {
+  checkUsername(username)
+  const mail = checkEmail(email || null)
+  checkPassword(password)
+  checkRole(role)
+  const hash = await bcrypt.hash(password, BCRYPT_COST)
+  await insert(
+    `INSERT INTO app_user (kind, role, username, email, name, password_hash) VALUES ('password', $1, $2, $3, $4, $5)`,
+    [role, username, mail, typeof name === 'string' ? name.trim().slice(0, 128) || null : null, hash],
+    'That username or email is already taken',
+  )
+}
+
+async function addHeimdallUser(sub, role, note) {
   sub = checkSub(sub)
   checkRole(role)
-  const n = typeof note === 'string' ? note.trim().slice(0, 128) || null : null
-  const res = await pool.query('INSERT INTO app_user (sub, role, note) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [sub, role, n])
-  if (res.rowCount === 0) throw new HttpError(409, 'That Heimdall user is already in Falcon')
+  await insert(
+    `INSERT INTO app_user (kind, role, sub, note) VALUES ('heimdall', $1, $2, $3) ON CONFLICT (sub) DO NOTHING`,
+    [role, sub, typeof note === 'string' ? note.trim().slice(0, 128) || null : null],
+    'That Heimdall user is already in Falcon',
+  )
+}
+
+/** Sets a new password, unlocks the login and signs it out everywhere. Password logins only. */
+async function setPassword(id, password) {
+  checkPassword(password)
+  const hash = await bcrypt.hash(password, BCRYPT_COST)
+  const client = await pool.connect()
+  try {
+    await client.query('BEGIN')
+    const res = await client.query(`UPDATE app_user SET password_hash = $2, failed_logins = 0, locked_until = NULL WHERE id = $1 AND kind = 'password'`, [id, hash])
+    if (res.rowCount === 0) throw new HttpError(404, 'No such password login (Heimdall accounts change their password at Heimdall)')
+    await client.query('DELETE FROM login_session WHERE user_id = $1', [id])
+    await client.query('COMMIT')
+  } catch (e) {
+    await client.query('ROLLBACK')
+    throw e
+  } finally {
+    client.release()
+  }
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const checkId = (id) => {
+  if (!UUID.test(id ?? '')) throw new HttpError(404, 'No such user')
+  return id
 }
 
 /** Runs a change that may take away an admin; the table lock makes two such changes take turns. */
-async function keepingAnAdmin(sub, change) {
+async function keepingAnAdmin(id, change) {
+  checkId(id)
   const client = await pool.connect()
   try {
     await client.query('BEGIN')
     await client.query('LOCK TABLE app_user IN SHARE ROW EXCLUSIVE MODE')
-    const { rows } = await client.query('SELECT role FROM app_user WHERE sub = $1', [sub])
+    const { rows } = await client.query('SELECT role FROM app_user WHERE id = $1', [id])
     if (!rows[0]) throw new HttpError(404, 'No such user')
     const admins = Number((await client.query("SELECT count(*) AS n FROM app_user WHERE role = 'admin'")).rows[0].n)
     await change(client, rows[0].role, admins)
@@ -83,40 +255,55 @@ async function keepingAnAdmin(sub, change) {
 
 const NEED_ADMIN = 'Falcon needs at least one admin'
 
-async function setRole(sub, role) {
+async function setRole(id, role) {
   checkRole(role)
-  await keepingAnAdmin(sub, async (client, current, admins) => {
+  await keepingAnAdmin(id, async (client, current, admins) => {
     if (current === 'admin' && role === 'viewer' && admins <= 1) throw new HttpError(409, NEED_ADMIN)
-    await client.query('UPDATE app_user SET role = $2 WHERE sub = $1', [sub, role])
+    await client.query('UPDATE app_user SET role = $2 WHERE id = $1', [id, role])
   })
 }
 
-async function deleteUser(sub) {
-  await keepingAnAdmin(sub, async (client, current, admins) => {
+async function deleteUser(id) {
+  await keepingAnAdmin(id, async (client, current, admins) => {
     if (current === 'admin' && admins <= 1) throw new HttpError(409, NEED_ADMIN)
-    await client.query('DELETE FROM app_user WHERE sub = $1', [sub]) // sessions go with it (ON DELETE CASCADE)
+    await client.query('DELETE FROM app_user WHERE id = $1', [id]) // sessions go with it (ON DELETE CASCADE)
   })
 }
 
 /**
- * Adds the Heimdall accounts in FALCON_ADMINS / FALCON_VIEWERS that Falcon does not know yet. A known user is never
- * changed here: roles are changed on the Users screen. Falcon will not start without any admin.
+ * Creates the configured password logins (FALCON_ADMIN_PASSWORD, FALCON_VIEWER_PASSWORD) and adds the Heimdall
+ * accounts in FALCON_ADMINS / FALCON_VIEWERS, when Falcon does not have them yet. An existing user is never changed
+ * here: passwords and roles are changed in the UI. Falcon will not start without any admin.
  */
 export async function seedUsers() {
-  const { admins, viewers } = config.auth
+  const a = config.auth
+  for (const [username, password, role] of [
+    [a.adminUsername, a.adminPassword, 'admin'],
+    [a.viewerUsername, a.viewerPassword, 'viewer'],
+  ]) {
+    if (!password) continue
+    const { rowCount } = await pool.query(`SELECT 1 FROM app_user WHERE kind = 'password' AND lower(username) = lower($1)`, [username])
+    if (rowCount) continue
+    await createPasswordUser({ username, password, role })
+    console.log(`Created the ${role} login '${username}'`)
+  }
   for (const [subs, role] of [
-    [admins, 'admin'],
-    [viewers, 'viewer'],
+    [a.admins, 'admin'],
+    [a.viewers, 'viewer'],
   ]) {
     for (const raw of subs) {
       const sub = checkSub(raw)
-      const res = await pool.query('INSERT INTO app_user (sub, role, note) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [sub, role, `from FALCON_${role.toUpperCase()}S`])
+      const res = await pool.query(
+        `INSERT INTO app_user (kind, role, sub, note) VALUES ('heimdall', $1, $2, $3) ON CONFLICT (sub) DO NOTHING`,
+        [role, sub, `from FALCON_${role.toUpperCase()}S`],
+      )
       if (res.rowCount) console.log(`Added Heimdall user ${sub} as ${role}`)
     }
   }
   const n = Number((await pool.query("SELECT count(*) AS n FROM app_user WHERE role = 'admin'")).rows[0].n)
-  if (n === 0) throw new Error('No Falcon admin yet: set FALCON_ADMINS to the Heimdall user id ("sub") of the first admin')
-  if (!config.oidc.clientSecret) console.warn('FALCON_OIDC_CLIENT_SECRET is not set: sign-in with Heimdall will fail until it is')
+  if (n === 0) throw new Error('No Falcon admin yet: set FALCON_ADMIN_PASSWORD (a password login) or FALCON_ADMINS (a Heimdall account\'s sub)')
+  if (!heimdallEnabled()) console.warn('FALCON_OIDC_CLIENT_SECRET is not set: "Sign in with Heimdall" is off, only password logins work')
+  if (a.devLogin) console.warn('FALCON_DEV_LOGIN is on: the sign-in page shows the seeded logins with their passwords. Development only!')
 }
 
 // ---- Sessions ---------------------------------------------------------------------------------------------------
@@ -125,22 +312,22 @@ const idleMs = () => config.auth.sessionIdleMinutes * 60_000
 const maxMs = () => config.auth.sessionMaxHours * 3_600_000
 
 /** Starts a session and returns the token for the cookie. Also clears out expired sessions. */
-async function createSession(sub, idToken) {
+async function createSession(userId, idToken = null) {
   const t = token(32)
   await pool.query(
     `DELETE FROM login_session WHERE last_seen < now() - make_interval(secs => $1) OR created_at < now() - make_interval(secs => $2)`,
     [idleMs() / 1000, maxMs() / 1000],
   )
-  await pool.query('INSERT INTO login_session (token_hash, sub, id_token) VALUES ($1, $2, $3)', [sha256(t), sub, idToken])
+  await pool.query('INSERT INTO login_session (token_hash, user_id, id_token) VALUES ($1, $2, $3)', [sha256(t), userId, idToken])
   return t
 }
 
 async function lookupSession(t) {
   const { rows } = await pool.query(
-    `SELECT s.token_hash, u.sub, u.role, u.username, u.name, u.email,
+    `SELECT s.token_hash, u.id, u.kind, u.role, u.username, u.name, u.email, u.sub,
             s.last_seen < now() - make_interval(secs => $2) OR s.created_at < now() - make_interval(secs => $3) AS expired,
             s.last_seen < now() - interval '60 seconds' AS stale
-     FROM login_session s JOIN app_user u USING (sub) WHERE s.token_hash = $1`,
+     FROM login_session s JOIN app_user u ON u.id = s.user_id WHERE s.token_hash = $1`,
     [sha256(t), idleMs() / 1000, maxMs() / 1000],
   )
   const s = rows[0]
@@ -151,7 +338,7 @@ async function lookupSession(t) {
   }
   // The UI polls every few seconds: move last_seen at most once a minute.
   if (s.stale) await pool.query('UPDATE login_session SET last_seen = now() WHERE token_hash = $1', [s.token_hash])
-  return { sub: s.sub, role: s.role, username: s.username ?? s.sub, name: s.name, email: s.email }
+  return { id: s.id, kind: s.kind, role: s.role, username: s.username ?? s.sub, name: s.name, email: s.email, sub: s.sub }
 }
 
 // ---- HTTP -------------------------------------------------------------------------------------------------------
@@ -176,12 +363,21 @@ function setSessionCookie(req, res, value, maxAgeMs) {
   res.cookie(SESSION_COOKIE, value, { httpOnly: true, secure: secure(req), sameSite: 'strict', path: '/', maxAge: maxAgeMs })
 }
 
-const PUBLIC = new Set(['GET /auth/csrf', 'GET /auth/login', 'GET /auth/callback', 'POST /auth/logout'])
+const PUBLIC = new Set([
+  'GET /auth/csrf',
+  'GET /auth/options',
+  'GET /auth/challenge',
+  'GET /auth/dev-accounts',
+  'POST /auth/login',
+  'GET /auth/heimdall',
+  'GET /auth/callback',
+  'POST /auth/logout',
+])
 
 /**
  * Who may call what, for everything under /api. Sign-in endpoints are public. Everything else needs a signed-in user:
- * viewers may read (GET), changes and user management need an admin. Every change also needs the CSRF header that
- * matches the XSRF-TOKEN cookie (double submit), sign-out included.
+ * viewers may read (GET) and change their own password, changes and user management need an admin. Every change also
+ * needs the CSRF header that matches the XSRF-TOKEN cookie (double submit), sign-in included.
  */
 export async function guard(req, res, next) {
   const c = cookies(req)
@@ -193,7 +389,7 @@ export async function guard(req, res, next) {
   if (PUBLIC.has(key)) return next()
   req.user = c[SESSION_COOKIE] ? await lookupSession(c[SESSION_COOKIE]) : null
   if (!req.user) return res.status(401).json({ message: 'Sign in first' })
-  const adminOnly = req.path === '/users' || req.path.startsWith('/users/') || req.method !== 'GET'
+  const adminOnly = req.path === '/users' || req.path.startsWith('/users/') || (req.method !== 'GET' && key !== 'POST /auth/password')
   if (adminOnly && req.user.role !== 'admin') {
     return res.status(403).json({ message: req.method === 'GET' ? 'Only admins can see this' : 'Only admins can do this: viewers have read-only access' })
   }
@@ -214,6 +410,60 @@ authApi.get('/auth/csrf', (req, res) => {
   res.status(204).end()
 })
 
+/** What the sign-in page offers: the password form always, the Heimdall button when Falcon has a client secret. */
+authApi.get('/auth/options', (_req, res) => res.json({ password: true, heimdall: heimdallEnabled() }))
+
+// ---- Password sign-in --------------------------------------------------------------------------------------------
+
+/** RSA public key + single-use nonce; the browser encrypts nonce + "\n" + password with them. */
+authApi.get('/auth/challenge', (_req, res) => res.json(challenge()))
+
+/** Development only (FALCON_DEV_LOGIN=true): the seeded password logins with their passwords, while those still match. */
+authApi.get('/auth/dev-accounts', async (_req, res) => {
+  if (!config.auth.devLogin) throw new HttpError(404, 'Not found')
+  const a = config.auth
+  const out = []
+  for (const [username, password] of [
+    [a.adminUsername, a.adminPassword],
+    [a.viewerUsername, a.viewerPassword],
+  ]) {
+    const u = await matches(username, password)
+    if (u) out.push({ ...u, password })
+  }
+  res.json(out)
+})
+
+/** `login` is a username or the email of a password login. */
+authApi.post('/auth/login', async (req, res) => {
+  const { login, username, credential, password } = req.body ?? {}
+  refusePlainText(password)
+  const [secret] = open(credential)
+  const user = await verify(login ?? username, secret)
+  if (!user) throw new HttpError(401, 'Wrong username, email or password, or the account is locked for a while after too many tries')
+  setSessionCookie(req, res, await createSession(user.id), maxMs())
+  res.json(await lookupSessionUser(user.id))
+})
+
+async function lookupSessionUser(id) {
+  const { rows } = await pool.query('SELECT id, kind, role, username, name, email, sub FROM app_user WHERE id = $1', [id])
+  return { ...rows[0], heimdall: config.oidc.issuer }
+}
+
+/** Changes your own password (password logins) and signs you out on every other device. */
+authApi.post('/auth/password', async (req, res) => {
+  if (req.user.kind !== 'password') throw new HttpError(409, 'You signed in with Heimdall: change your password there')
+  const { current, next, currentPassword, newPassword } = req.body ?? {}
+  refusePlainText(currentPassword, newPassword)
+  const [oldPw, newPw] = open(current, next)
+  if (!(await verify(req.user.username, oldPw))) throw new HttpError(403, 'Current password is wrong')
+  await setPassword(req.user.id, newPw)
+  // setPassword signed the user out everywhere; this browser asked for the change, so give it a new session.
+  setSessionCookie(req, res, await createSession(req.user.id), maxMs())
+  res.status(204).end()
+})
+
+// ---- Heimdall sign-in --------------------------------------------------------------------------------------------
+
 /** Back to the sign-in page with a message (and, for an account Falcon does not know, its id to pass to an admin). */
 function backToSignIn(res, error, sub) {
   const q = new URLSearchParams({ signin: error })
@@ -222,7 +472,8 @@ function backToSignIn(res, error, sub) {
 }
 
 /** Sends the browser to Heimdall. The state is also bound to this browser by a short-lived cookie (login CSRF). */
-authApi.get('/auth/login', async (req, res) => {
+authApi.get('/auth/heimdall', async (req, res) => {
+  if (!heimdallEnabled()) return backToSignIn(res, 'unavailable')
   let started
   try {
     started = await startLogin()
@@ -249,22 +500,22 @@ authApi.get('/auth/callback', async (req, res) => {
     console.error(`sign-in: ${e.message}`)
     return backToSignIn(res, 'failed')
   }
-  // Only accounts Falcon knows get in; their name and email are refreshed from Heimdall at every sign-in.
+  // Only Heimdall accounts Falcon knows get in; their name and email are refreshed from Heimdall at every sign-in.
   const { rows } = await pool.query(
-    `UPDATE app_user SET username = $2, name = $3, email = $4, last_login_at = now() WHERE sub = $1 RETURNING sub`,
+    `UPDATE app_user SET username = $2, name = $3, email = $4, last_login_at = now() WHERE kind = 'heimdall' AND sub = $1 RETURNING id`,
     [claims.sub, str(claims.preferred_username, 64), str(claims.name, 128), str(claims.email, 254)],
   )
   if (!rows[0]) {
     console.log(`sign-in refused: Heimdall user ${claims.sub} (${claims.preferred_username ?? '?'}) is not in Falcon`)
     return backToSignIn(res, 'not-allowed', claims.sub)
   }
-  setSessionCookie(req, res, await createSession(claims.sub, idToken), maxMs())
+  setSessionCookie(req, res, await createSession(rows[0].id, idToken), maxMs())
   res.redirect(303, '/')
 })
 
 const str = (v, max) => (typeof v === 'string' && v ? v.slice(0, max) : null)
 
-/** Ends the Falcon session; the answer says where to sign out at Heimdall too (the UI goes there). */
+/** Ends the session. After a Heimdall sign-in the answer says where to sign out at Heimdall too (the UI goes there). */
 authApi.post('/auth/logout', async (req, res) => {
   const t = req.cookieJar[SESSION_COOKIE]
   let idToken = null
@@ -274,34 +525,49 @@ authApi.post('/auth/logout', async (req, res) => {
   }
   setSessionCookie(req, res, '', 0)
   let heimdall = null
-  try {
-    heimdall = await logoutUrl(idToken)
-  } catch (e) {
-    console.error(`sign-out at Heimdall: ${e.message}`)
+  if (idToken) {
+    try {
+      heimdall = await logoutUrl(idToken)
+    } catch (e) {
+      console.error(`sign-out at Heimdall: ${e.message}`)
+    }
   }
   res.json({ logoutUrl: heimdall })
 })
 
 authApi.get('/auth/me', (req, res) => res.json({ ...req.user, heimdall: config.oidc.issuer }))
 
+// ---- Users (admin) -----------------------------------------------------------------------------------------------
+
 authApi.get('/users', async (_req, res) => {
-  const { rows } = await pool.query('SELECT * FROM app_user ORDER BY username NULLS LAST, created_at')
+  const { rows } = await pool.query('SELECT * FROM app_user ORDER BY kind DESC, lower(coalesce(username, sub)), created_at')
   res.json(rows.map(view))
 })
 
+/** {kind: "password", username, email?, name?, credential, role} or {kind: "heimdall", sub, note?, role}. */
 authApi.post('/users', async (req, res) => {
-  const { sub, role, note } = req.body ?? {}
-  await addUser(sub, role, note)
+  const { kind, username, email, name, credential, password, role, sub, note } = req.body ?? {}
+  if (kind === 'heimdall') await addHeimdallUser(sub, role, note)
+  else {
+    refusePlainText(password)
+    await createPasswordUser({ username, email: email || null, name, password: open(credential)[0], role })
+  }
   res.status(201).end()
 })
 
-authApi.put('/users/:sub/role', async (req, res) => {
-  await setRole(req.params.sub, req.body?.role)
+authApi.put('/users/:id/password', async (req, res) => {
+  refusePlainText(req.body?.password)
+  await setPassword(checkId(req.params.id), open(req.body?.credential)[0])
   res.status(204).end()
 })
 
-authApi.delete('/users/:sub', async (req, res) => {
-  if (req.params.sub === req.user.sub) throw new HttpError(409, 'You cannot remove yourself')
-  await deleteUser(req.params.sub)
+authApi.put('/users/:id/role', async (req, res) => {
+  await setRole(req.params.id, req.body?.role)
+  res.status(204).end()
+})
+
+authApi.delete('/users/:id', async (req, res) => {
+  if (req.params.id === req.user.id) throw new HttpError(409, 'You cannot remove yourself')
+  await deleteUser(req.params.id)
   res.status(204).end()
 })

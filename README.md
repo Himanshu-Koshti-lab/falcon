@@ -6,8 +6,9 @@ from Kafka**, with the access [ERS](https://github.com/Himanshu-Koshti-lab/event
 consumer registration names the topic, the consumer group and the fields Falcon may keep. Falcon masks the sensitive
 ones, stores every swipe once in its own PostgreSQL database from [PGaas](https://github.com/Himanshu-Koshti-lab/PGaas),
 and commits to Kafka only after it stored them, so a database outage or a crash loses nothing. A React UI shows what
-arrived: swipes over time, top merchants, amounts, producers and every swipe. People sign in with
-[Heimdall](https://github.com/Himanshu-Koshti-lab/heimdall) ("Sign in with Heimdall"); Falcon keeps no passwords.
+arrived: swipes over time, top merchants, amounts, producers and every swipe. People sign in with a
+Falcon password login (username or email) or with [Heimdall](https://github.com/Himanshu-Koshti-lab/heimdall)
+("Sign in with Heimdall").
 
 ```
 generator ──► card-swipes ──► EDS (validate) ──► card-swipes-approved ──► Falcon ──► PostgreSQL (PGaas)
@@ -37,7 +38,7 @@ open http://localhost:5177.
 | | |
 |---|---|
 | [docs/ers-registration.md](docs/ers-registration.md) | Getting Falcon its ERS access key |
-| [docs/heimdall.md](docs/heimdall.md) | Sign-in with Heimdall: who gets in, registering Falcon, troubleshooting |
+| [docs/heimdall.md](docs/heimdall.md) | Sign-in: password logins and Heimdall; who gets in, registering Falcon, troubleshooting |
 | [docs/configuration.md](docs/configuration.md) | Environment variables |
 | [docs/api.md](docs/api.md) | The HTTP API the UI uses |
 | [docs/development.md](docs/development.md) | Ports, layout, tests, releasing |

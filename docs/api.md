@@ -1,25 +1,34 @@
 # API
 
 The UI's API. Every call needs a signed-in session (the HttpOnly cookie `FALCON_SESSION`) except the sign-in
-endpoints. People sign in with Heimdall ([heimdall.md](heimdall.md)); Falcon keeps no passwords. Two roles: **viewer**
-may read (`GET`); **admin** may also change things (pause/resume) and manage users. Every change (`POST`, `PUT`,
-`DELETE`, sign-out included) needs the CSRF header `X-XSRF-TOKEN` equal to the `XSRF-TOKEN` cookie that
-`GET /api/auth/csrf` sets.
+endpoints. Two ways to sign in, into one list of users ([heimdall.md](heimdall.md)): a Falcon password login, or a
+Heimdall account. Two roles: **viewer** may read (`GET`) and change their own password; **admin** may also change
+things (pause/resume) and manage users. Every change (`POST`, `PUT`, `DELETE`, sign-in included) needs the CSRF header
+`X-XSRF-TOKEN` equal to the `XSRF-TOKEN` cookie that `GET /api/auth/csrf` sets. Passwords are never sent in plain
+text: the browser encrypts `nonce + "\n" + password` with RSA-OAEP/SHA-256 under the key and single-use nonce from
+`GET /api/auth/challenge`, and sends the base64 ciphertext as `credential`.
 
 | Sign-in | |
 |---|---|
 | `GET /api/auth/csrf` | Sets the `XSRF-TOKEN` cookie (public) |
-| `GET /api/auth/login` | Redirects the browser to Heimdall (code flow with PKCE); a page load, not an XHR (public) |
+| `GET /api/auth/options` | `{password: true, heimdall}`: whether the Heimdall button is offered (public) |
+| `GET /api/auth/challenge` | `{publicKey, nonce, algorithm, expiresInSeconds}`; the nonce lasts 60 s and works once (public) |
+| `POST /api/auth/login` `{login, credential}` | `login` is a username or the email of a password login. The user and the session cookie. Five wrong passwords in a row lock the login for 15 minutes (public) |
+| `GET /api/auth/dev-accounts` | Only with `FALCON_DEV_LOGIN=true`: the seeded password logins and passwords, for one-click sign-in. 404 otherwise (public) |
+| `GET /api/auth/heimdall` | Redirects the browser to Heimdall (code flow with PKCE); a page load, not an XHR (public) |
 | `GET /api/auth/callback?code&state` | Where Heimdall sends the browser back: checks the ID token, starts the session, redirects to `/`. On failure redirects to `/?signin=cancelled\|expired\|failed\|unavailable\|not-allowed` (with `&sub=` for not-allowed) (public) |
-| `POST /api/auth/logout` | Ends the session; answers `{logoutUrl}`, Heimdall's end-session URL, to sign out there too (public) |
-| `GET /api/auth/me` | `{sub, username, name, email, role, heimdall}` |
+| `POST /api/auth/logout` | Ends the session; answers `{logoutUrl}`, Heimdall's end-session URL after a Heimdall sign-in (else null) (public) |
+| `GET /api/auth/me` | `{id, kind, username, name, email, sub, role, heimdall}`; `kind` is `password` or `heimdall` |
+| `POST /api/auth/password` `{current, next}` | Password logins: your own password, both encrypted under one challenge; signs out your other sessions |
 
 | Users (admin) | |
 |---|---|
-| `GET /api/users` | `[{sub, role, username, name, email, note, createdAt, lastLoginAt}]`; username, name and email come from Heimdall at sign-in (null before the first) |
-| `POST /api/users` `{sub, role, note?}` | Lets a Heimdall account in, as `viewer` or `admin` |
-| `PUT /api/users/{sub}/role` `{role}` | Falcon keeps at least one admin |
-| `DELETE /api/users/{sub}` | Not yourself, not the last admin; signs them out of Falcon |
+| `GET /api/users` | `[{id, kind, role, username, email, name, sub, note, createdAt, lastLoginAt, locked}]` |
+| `POST /api/users` `{kind: "password", username, email?, name?, credential, role}` | New password login: username `[a-z][a-z0-9._-]{2,31}`, password 12+ characters |
+| `POST /api/users` `{kind: "heimdall", sub, note?, role}` | Lets a Heimdall account in |
+| `PUT /api/users/{id}/password` `{credential}` | Password logins: new password; unlocks and signs it out everywhere |
+| `PUT /api/users/{id}/role` `{role}` | Falcon keeps at least one admin |
+| `DELETE /api/users/{id}` | Not yourself, not the last admin; signs them out |
 
 | Data | |
 |---|---|

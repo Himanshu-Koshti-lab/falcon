@@ -47,14 +47,23 @@ export default function App() {
         </p>
       </div>
     )
-  if (me === null) return <Login notice={notice} />
+  if (me === null)
+    return (
+      <Login
+        notice={notice}
+        onLogin={(m) => {
+          setNotice(undefined)
+          setMe(m)
+        }}
+      />
+    )
   return (
     <Console
-      key={me.sub}
+      key={me.id}
       me={me}
       onSignOut={() => {
-        // Sign out of Falcon, then of Heimdall too (it sends the browser back here); otherwise "Sign in" would let
-        // the same person straight back in.
+        // Sign out of Falcon; after a Heimdall sign-in also of Heimdall (it sends the browser back here), otherwise
+        // "Sign in with Heimdall" would let the same person straight back in.
         void auth
           .logout()
           .then(({ logoutUrl }) => {

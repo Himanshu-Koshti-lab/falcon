@@ -5,6 +5,16 @@ namespace: product-dev
 resources:
   - namespace.yaml
   - ../../base
+# The first password logins, created on Falcon's first start: admin and viewer (read-only). These are the same
+# dev-only passwords as `make backend`; dev login (below) shows them on the sign-in page. A real environment would
+# create this Secret by hand instead of keeping passwords in git. Heimdall accounts are let in by sub (below).
+secretGenerator:
+  - name: falcon-logins
+    literals:
+      - FALCON_ADMIN_PASSWORD=admin-dev-password
+      - FALCON_VIEWER_PASSWORD=viewer-dev-password
+    options:
+      labels: {app.kubernetes.io/part-of: falcon}
 patches:
   # The pgaas-agent sidecar asks the PGaas of the same environment (in infra-dev) for the registry entry falcon/dev.
   # And ERS of the same environment, in the same namespace.
@@ -25,6 +35,7 @@ patches:
               - name: falcon
                 env:
                   - {name: ERS_URL, value: "http://ers.product-dev.svc.cluster.local:8098"}
+                  - {name: FALCON_DEV_LOGIN, value: "true"}
                   # Sign-in with Heimdall (infra-dev). Browsers reach both apps through port-forwards, so the issuer
                   # and Falcon's public address are localhost ones; Falcon's own calls to Heimdall use its Service.
                   - {name: HEIMDALL_ISSUER, value: "http://localhost:8196"}

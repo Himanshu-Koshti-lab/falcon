@@ -15,17 +15,19 @@ install:
 ## ERS: the kind port-forward (`make port-forward` in the ERS repo, localhost:8198) and your key in ERS_KEY:
 ##   ERS_KEY=ers_… make backend
 ERS_URL ?= http://localhost:8198
+## Development password logins, shown on the sign-in page for one-click sign-in (FALCON_DEV_LOGIN). Created on first start.
+DEV_LOGINS ?= FALCON_DEV_LOGIN=true FALCON_ADMIN_PASSWORD=admin-dev-password FALCON_VIEWER_PASSWORD=viewer-dev-password
 ## Sign-in with Heimdall: the kind Heimdall (`make port-forward` in the Heimdall repo, localhost:8196), the same
 ## client secret as in kind (read from the Secret falcon-heimdall), the dev admin and viewer by their Heimdall "sub".
 ## Open Falcon on Vite's address (5177) for `make backend`, on 8099 for `make run`: that is where Heimdall sends you back.
 HEIMDALL_ISSUER ?= http://localhost:8196
 FALCON_ADMINS   ?= d2e88d69-8c14-4b96-957a-c94d840352c0
 FALCON_VIEWERS  ?= a0b7e4d5-2335-4c35-b15c-18c3fea6a62c
-OIDC_SECRET      = $$(kubectl -n product-dev get secret falcon-heimdall -o jsonpath='{.data.FALCON_OIDC_CLIENT_SECRET}' | base64 -d)
+OIDC_SECRET      = $$(kubectl -n product-dev get secret falcon-heimdall -o jsonpath='{.data.FALCON_OIDC_CLIENT_SECRET}' 2>/dev/null | base64 -d 2>/dev/null)
 SIGN_IN          = HEIMDALL_ISSUER=$(HEIMDALL_ISSUER) FALCON_ADMINS=$(FALCON_ADMINS) FALCON_VIEWERS=$(FALCON_VIEWERS) FALCON_OIDC_CLIENT_SECRET="$(OIDC_SECRET)"
 
 backend:
-	source scripts/pgaas-db.sh && cd server && ERS_URL=$(ERS_URL) $(SIGN_IN) FALCON_PUBLIC_URL=http://localhost:5177 npm run dev
+	source scripts/pgaas-db.sh && cd server && ERS_URL=$(ERS_URL) $(DEV_LOGINS) $(SIGN_IN) FALCON_PUBLIC_URL=http://localhost:5177 npm run dev
 
 frontend:
 	cd frontend && npm install && npm run dev
@@ -36,7 +38,7 @@ build:
 	cd server && npm ci
 
 run: build
-	source scripts/pgaas-db.sh && cd server && ERS_URL=$(ERS_URL) $(SIGN_IN) FALCON_PUBLIC_URL=http://localhost:8099 npm start
+	source scripts/pgaas-db.sh && cd server && ERS_URL=$(ERS_URL) $(DEV_LOGINS) $(SIGN_IN) FALCON_PUBLIC_URL=http://localhost:8099 npm start
 
 ## Server unit tests and the UI type check + lint
 test:
@@ -107,8 +109,7 @@ deploy: kind-load check-token
 	kubectl -n $(NS) rollout status deploy/falcon --timeout=300s || \
 	  { echo "Still waiting for the database: kubectl -n $(NS) logs deploy/falcon -c pgaas-agent"; exit 1; }
 	@kubectl -n $(NS) get secret falcon-ers-key >/dev/null 2>&1 || echo "No ERS key yet: Falcon runs but reads nothing. Register it in ERS, then: make ers-key"
-	@kubectl -n $(NS) get secret falcon-heimdall >/dev/null 2>&1 || echo "No Heimdall client secret yet: nobody can sign in. Register falcon at Heimdall (docs/heimdall.md), then: make heimdall-secret"
-	@kubectl -n $(NS) delete secret falcon-logins --ignore-not-found >/dev/null
+	@kubectl -n $(NS) get secret falcon-heimdall >/dev/null 2>&1 || echo "No Heimdall client secret yet: only password logins work. Register falcon at Heimdall (docs/heimdall.md), then: make heimdall-secret"
 	@echo "Now: make port-forward  ->  http://localhost:$(LOCAL_PORT)"
 
 status:
