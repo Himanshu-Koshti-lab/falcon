@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- **UI on the shadcn/ui theme** ([ui.shadcn.com/themes](https://ui.shadcn.com/themes), neutral): shadcn's colour
+  variables for dark and light, the Geist font (code and JSON keep JetBrains Mono), and its component styles for
+  Falcon's own classes: outline buttons with one solid primary, 36px inputs with a focus ring, rounded cards with a
+  soft shadow, muted tab switches, plain table headers and a sidebar menu. The gradients, glows and the sign-in
+  page's grid background are gone. Plain CSS: no Tailwind, and the components are unchanged.
+
 ## 4.0.0 — 2026-12-17
 
 People sign in with a Falcon password login **or with Heimdall**; signing out of Falcon leaves Heimdall signed in,
