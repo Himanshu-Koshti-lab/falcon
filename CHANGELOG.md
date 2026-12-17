@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- **UI on Pico CSS** ([picocss.com](https://picocss.com)): a quieter, minimal look. The system font replaces
+  JetBrains Mono for the interface (code and JSON keep it), colours come from Pico's light and dark palettes, buttons
+  are plain outlines with one filled primary action, and the gradients, glows and the sign-in page's grid background
+  are gone. Layout, views and the dark/light switch are unchanged. Pico is loaded in its own CSS cascade layer, so
+  Falcon's rules always win over it.
+
 ## 4.0.0 — 2026-12-17
 
 People sign in with a Falcon password login **or with Heimdall**; signing out of Falcon leaves Heimdall signed in,

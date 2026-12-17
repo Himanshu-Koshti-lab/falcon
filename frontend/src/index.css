@@ -1,124 +1,101 @@
 /* ============================================================
-   Falcon — design tokens (same system as EDS, ERS, Hawkeye and
-   Red Skull). Charcoal surfaces, sky accent; status colours kept
-   apart from the brand colour (failing = coral, accent = sky).
+   Falcon on Pico CSS (https://picocss.com): Pico gives the base look (system font, colours, light/dark palettes,
+   form controls) and Falcon keeps its layout. Pico sits in its own cascade layer, so any rule below wins over it
+   without specificity fights; Pico styles whatever Falcon leaves alone.
+   Pico switches palettes on the same <html data-theme> attribute Falcon's theme switch already sets.
    ============================================================ */
-:root {
-  --bg: #0b0b0e;
-  --rail: #0f0f13;
-  --card: #141419;
-  --card2: #1a1a20;
-  --raise: #202028;
-  --line: #26262f;
-  --line-soft: #1d1d24;
-  --text: #ececf1;
-  --text2: #c4c4ce;
-  --muted: #84848f;
-  --faint: #5a5a66;
+@import '@picocss/pico/css/pico.min.css' layer(pico);
 
-  --accent: #38bdf8;
-  --accent-strong: #0284c7;
-  --accent-soft: rgba(56, 189, 248, .12);
-  --accent-line: rgba(56, 189, 248, .45);
+:root {
+  /* Pico knobs: a smaller base size and tighter controls than Pico's default, for a dense console. */
+  --pico-font-size: 87.5%;
+  --pico-line-height: 1.45;
+  --pico-border-radius: .375rem;
+  --pico-form-element-spacing-vertical: .45rem;
+  --pico-form-element-spacing-horizontal: .75rem;
+
+  /* Falcon's tokens, now read from Pico's palette (so the two never disagree). */
+  --bg: var(--pico-background-color);
+  --rail: var(--pico-background-color);
+  --card: var(--pico-card-background-color);
+  --card2: var(--pico-form-element-background-color);
+  --raise: var(--pico-code-background-color);
+  --line: var(--pico-muted-border-color);
+  --line-soft: color-mix(in srgb, var(--pico-muted-border-color) 65%, transparent);
+  --line-hover: color-mix(in srgb, var(--pico-muted-color) 45%, transparent);
+  --text: var(--pico-color);
+  --text2: var(--pico-color);
+  --muted: var(--pico-muted-color);
+  --faint: color-mix(in srgb, var(--pico-muted-color) 80%, var(--pico-background-color));
+  --heading: var(--pico-h1-color);
+
+  --accent: var(--pico-primary);
+  --accent-strong: var(--pico-primary-background);
+  --accent-soft: color-mix(in srgb, var(--pico-primary) 11%, transparent);
+  --accent-line: color-mix(in srgb, var(--pico-primary) 45%, transparent);
+  --accent-text: var(--pico-primary);
 
   --ok: #34d399;
   --warn: #fbbf24;
   --bad: #fb7185;
   --idle: #94a3b8;
-
-  --heading: #ffffff;
-  --accent-text: #bae6fd;
   --ok-fg: #6ee7b7;
   --warn-fg: #fcd34d;
   --bad-fg: #fda4af;
   --idle-fg: #cbd5e1;
-  --line-hover: #3a3a46;
-  --hover-tint: rgba(255, 255, 255, .025);
-  --hover-tint-strong: rgba(255, 255, 255, .035);
-  --primary-glow: rgba(14, 165, 233, .7);
-  --shadow: rgba(0, 0, 0, .5);
-  --shadow-strong: rgba(0, 0, 0, .8);
-  --backdrop: rgba(5, 5, 8, .7);
 
-  --code-bg: #07070a;
-  --code-text: #d4d4dc;
+  --hover-tint: color-mix(in srgb, var(--pico-color) 4%, transparent);
+  --hover-tint-strong: color-mix(in srgb, var(--pico-color) 6%, transparent);
+  --shadow: rgba(0, 0, 0, .35);
+  --shadow-strong: rgba(0, 0, 0, .55);
+  --backdrop: rgba(5, 5, 8, .6);
+
+  --code-bg: var(--pico-code-background-color);
+  --code-text: var(--pico-color);
   --json-key: #7dd3fc;
   --json-str: #86efac;
   --json-num: #fcd34d;
   --json-lit: #f9a8d4;
-  --mark-bg: rgba(56, 189, 248, .38);
-  --mark-text: #ffffff;
+  --mark-bg: color-mix(in srgb, var(--pico-primary) 35%, transparent);
+  --mark-text: var(--pico-h1-color);
 
-  --scroll-thumb: #2a2a33;
-  --scroll-thumb-hover: #3a3a46;
+  --scroll-thumb: var(--pico-muted-border-color);
+  --scroll-thumb-hover: color-mix(in srgb, var(--pico-muted-color) 50%, transparent);
 
-  /* Chart bars: one series, sky; a step darker than the accent so it passes the chart lightness band. */
+  /* Chart bars: one series, sky (kept from the validated chart palette). */
   --bar: #0ea5e9;
 
-  --radius: 10px;
-  /* JetBrains Mono everywhere: bundled (@fontsource-variable/jetbrains-mono), so it looks the same on every machine. */
+  --radius: var(--pico-border-radius);
+  /* Code, JSON and card numbers stay in JetBrains Mono (bundled); everything else uses Pico's system font. */
   --mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
-  color-scheme: dark;
-  font-family: var(--mono);
-  font-size: 12.5px;
+  font-family: var(--pico-font-family);
   color: var(--text);
   background: var(--bg);
   -webkit-font-smoothing: antialiased;
 }
 
-/* ---- light theme: same roles, soft grey (not pure white) surfaces, deeper status colours for contrast ---- */
+/* ---- light theme: Pico's light palette; only the status and code colours need deeper steps for contrast ---- */
 :root[data-theme='light'] {
-  --bg: #cfd3da;
-  --rail: #d6dae0;
-  --card: #dde0e5;
-  --card2: #d3d7dd;
-  --raise: #c8ccd4;
-  --line: #bcc1ca;
-  --line-soft: #c7cbd3;
-  --text: #1f2128;
-  --text2: #3a3d47;
-  --muted: #585b66;
-  --faint: #737783;
-
-  --accent: #0284c7;
-  --accent-strong: #075985;
-  --accent-soft: rgba(2, 132, 199, .09);
-  --accent-line: rgba(2, 132, 199, .4);
+  --rail: var(--pico-card-sectioning-background-color);
 
   --ok: #059669;
   --warn: #d97706;
   --bad: #e11d48;
-  --idle: #94a3b8;
-
-  --heading: #17181d;
-  --accent-text: #075985;
   --ok-fg: #047857;
   --warn-fg: #b45309;
   --bad-fg: #be123c;
   --idle-fg: #475569;
-  --line-hover: #a3a8b3;
-  --hover-tint: rgba(0, 0, 0, .035);
-  --hover-tint-strong: rgba(0, 0, 0, .05);
-  --primary-glow: rgba(2, 132, 199, .45);
-  --shadow: rgba(15, 15, 25, .18);
-  --shadow-strong: rgba(15, 15, 25, .22);
-  --backdrop: rgba(30, 30, 40, .35);
 
-  --code-bg: #d9dce2;
-  --code-text: #2b2d35;
+  --shadow: rgba(15, 15, 25, .12);
+  --shadow-strong: rgba(15, 15, 25, .18);
+  --backdrop: rgba(30, 30, 40, .3);
+
   --json-key: #075985;
   --json-str: #047857;
   --json-num: #b45309;
   --json-lit: #be185d;
-  --mark-bg: rgba(56, 189, 248, .22);
-  --mark-text: #17181d;
-
-  --scroll-thumb: #aeb3bd;
-  --scroll-thumb-hover: #969ba6;
 
   --bar: #0284c7;
-
-  color-scheme: light;
 }
 
 /* ---- theme switch ---- */
@@ -132,35 +109,43 @@ html.theme-switching, html.theme-switching * { transition: background-color .25s
 html, body, #root { height: 100%; margin: 0; }
 h1, h2, h3 { margin: 0; }
 
-/* ---- controls ---- */
-button, select, input, textarea { font: inherit; color: inherit; }
+/* Pico element defaults that do not suit a console layout. */
+section { margin: 0; }
+label { margin-bottom: 0; }
+nav { justify-content: flex-start; }
+p { margin: 0; }
+td { background-color: transparent; }
+code { padding: 1px 5px; font-size: .9em; border-radius: 4px; }
+
+/* ---- controls: Pico's colours and radius; quiet outline buttons by default, filled only for .primary ---- */
+button, select, input, textarea { font: inherit; color: inherit; margin: 0; }
 button {
-  background: var(--card2); border: 1px solid var(--line); border-radius: 7px; padding: 5px 11px;
+  background: transparent; border: 1px solid var(--line); border-radius: var(--radius); padding: 5px 11px;
+  line-height: inherit; font-weight: 500; box-shadow: none;
   cursor: pointer; white-space: nowrap; transition: border-color .12s, background .12s, color .12s;
 }
-button:hover:not(:disabled) { border-color: var(--line-hover); background: var(--raise); }
+button:hover:not(:disabled) { border-color: var(--line-hover); background: var(--hover-tint); }
 button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent-line); outline-offset: 1px; }
 button:disabled { opacity: .45; cursor: not-allowed; }
 button.active { background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent-text); }
 button.icon { background: none; border: 1px solid transparent; color: var(--muted); font-size: 13px; padding: 4px 8px; }
-button.icon:hover:not(:disabled) { color: var(--text); background: var(--card2); border-color: transparent; }
+button.icon:hover:not(:disabled) { color: var(--text); background: var(--hover-tint-strong); border-color: transparent; }
 button.tiny { padding: 1px 7px; font-size: 11px; }
-button.primary {
-  background: linear-gradient(180deg, var(--accent), var(--accent-strong));
-  color: #fff; border-color: var(--accent-strong); font-weight: 600; padding: 6px 13px;
-  box-shadow: 0 6px 18px -8px var(--primary-glow);
-}
-button.primary:hover:not(:disabled) { filter: brightness(1.08); background: linear-gradient(180deg, var(--accent), var(--accent-strong)); border-color: var(--accent-strong); }
+button.primary { background: var(--pico-primary-background); border-color: var(--pico-primary-border); color: var(--pico-primary-inverse); font-weight: 600; padding: 6px 13px; }
+button.primary:hover:not(:disabled) { background: var(--pico-primary-hover-background); border-color: var(--pico-primary-hover-border); }
 button.danger { color: var(--bad-fg); border-color: rgba(251, 113, 133, .35); }
 button.danger:hover:not(:disabled) { background: rgba(251, 113, 133, .1); border-color: rgba(251, 113, 133, .6); color: var(--bad-fg); }
 button.danger-solid { background: #e11d48; border-color: #e11d48; color: #fff; font-weight: 600; padding: 6px 13px; }
 button.danger-solid:hover:not(:disabled) { background: #be123c; border-color: #be123c; color: #fff; }
 button.danger-solid:disabled { opacity: 1; background: transparent; color: var(--bad-fg); border-color: rgba(225, 29, 72, .45); border-style: dashed; font-weight: 500; }
 
-select, input[type=text], input[type=password], input[type=number], input[type=datetime-local], input:not([type]), textarea {
-  background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 5px 9px; outline: none; transition: border-color .12s;
+/* Pico sizes inputs to 100% width with a fixed height and a bottom margin; here they size to their layout. */
+select, input[type=text], input[type=password], input[type=number], input[type=email], input[type=search], input[type=datetime-local], input:not([type]), textarea {
+  width: auto; height: auto; background-color: var(--pico-form-element-background-color); border: 1px solid var(--pico-form-element-border-color);
+  border-radius: var(--radius); padding: 5px 9px; outline: none; box-shadow: none; transition: border-color .12s;
 }
-select:focus, input:focus, textarea:focus { border-color: var(--accent-line); }
+select { padding-right: 28px; background-position: right 8px center; }
+select:focus, input:focus, textarea:focus { border-color: var(--accent-line); box-shadow: none; }
 input[type=checkbox] { accent-color: var(--accent); margin: 0; }
 input::placeholder, textarea::placeholder { color: var(--faint); }
 textarea { resize: vertical; line-height: 1.5; }
@@ -187,9 +172,9 @@ textarea { resize: vertical; line-height: 1.5; }
 
 /* ---- status atoms ---- */
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--idle); flex: none; }
-.dot.ok { background: var(--ok); box-shadow: 0 0 0 3px rgba(52, 211, 153, .14); }
-.dot.warn { background: var(--warn); box-shadow: 0 0 0 3px rgba(251, 191, 36, .14); }
-.dot.bad { background: var(--bad); box-shadow: 0 0 0 3px rgba(251, 113, 133, .18); }
+.dot.ok { background: var(--ok); }
+.dot.warn { background: var(--warn); }
+.dot.bad { background: var(--bad); }
 .dot.none { background: transparent; border: 1px solid var(--faint); }
 
 .badge { display: inline-flex; align-items: center; gap: 6px; padding: 1px 9px 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 500; white-space: nowrap; border: 1px solid transparent; }
@@ -253,7 +238,7 @@ textarea { resize: vertical; line-height: 1.5; }
 .sb-sub { font-size: 11px; color: var(--muted); }
 .sb-section { display: flex; align-items: center; justify-content: space-between; padding: 4px 18px 6px; font-size: 10.5px; font-weight: 600; letter-spacing: .8px; text-transform: uppercase; color: var(--faint); }
 .sb-section button { text-transform: none; letter-spacing: 0; }
-.sb-nav { padding: 0 8px 12px; display: flex; flex-direction: column; gap: 1px; }
+.sb-nav { padding: 0 8px 12px; display: flex; flex-direction: column; justify-content: flex-start; gap: 1px; }
 .sb-groups { flex: 1; min-height: 0; overflow: auto; }
 .sb-nav.grow { flex: 1; min-height: 0; overflow: auto; }
 .nav-item { display: flex; align-items: center; gap: 10px; width: 100%; background: none; border: 1px solid transparent; border-radius: 7px; padding: 6px 10px; text-align: left; color: var(--text2); position: relative; }
@@ -279,16 +264,12 @@ textarea { resize: vertical; line-height: 1.5; }
 
 .stats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; padding: 0 20px 14px; }
 .stat { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 10px 14px 11px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
-.stat::after { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: transparent; }
 .stat-label { font-size: 11px; color: var(--muted); font-weight: 500; }
 .stat-value { font-size: 22px; font-weight: 650; letter-spacing: -.3px; font-variant-numeric: tabular-nums; line-height: 1.15; }
 .stat-sub { font-size: 10.5px; color: var(--faint); }
 .stat.ok .stat-value { color: var(--ok); }
-.stat.ok::after { background: linear-gradient(90deg, var(--ok), transparent); }
-.stat.accent::after { background: linear-gradient(90deg, var(--accent), transparent); }
 .stat.bad .stat-value { color: var(--bad); }
-.stat.bad::after { background: linear-gradient(90deg, var(--bad), transparent); }
-.stat.bad { border-color: rgba(251, 113, 133, .35); background: linear-gradient(180deg, rgba(251, 113, 133, .07), var(--card) 70%); }
+.stat.bad { border-color: rgba(251, 113, 133, .35); }
 
 .main { flex: 1; min-height: 0; display: flex; gap: 12px; padding: 0 20px 18px; }
 
@@ -530,7 +511,7 @@ mark { background: var(--mark-bg); color: var(--mark-text); border-radius: 2px; 
 .data-table tr.detail td { background: var(--hover-tint); padding: 4px 14px 12px; }
 .pan { letter-spacing: .5px; color: var(--heading); white-space: nowrap; }
 .net { font-size: 9.5px; font-weight: 700; letter-spacing: .4px; color: var(--muted); margin-right: 6px; }
-.status-select { padding: 2px 6px; font-size: 11.5px; }
+.status-select { padding: 2px 22px 2px 7px; font-size: 11.5px; background-position: right 5px center; background-size: .8rem auto; }
 .filters { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 9px 12px; border-bottom: 1px solid var(--line); }
 .filters input.last4 { width: 90px; }
 .filters .segmented button { padding: 4px 10px; }
@@ -556,22 +537,8 @@ input[type=range] { accent-color: var(--accent); width: 100%; }
 /* ============================================================
    Sign-in (same layout as PGaas) and the signed-in user
    ============================================================ */
-:root { --glass: rgba(20, 20, 25, .88); --grid-line: rgba(255, 255, 255, .025); --glow-1: rgba(99, 102, 241, .24); --glow-2: rgba(67, 56, 202, .14); }
-:root[data-theme='light'] { --glass: rgba(229, 231, 236, .9); --grid-line: rgba(15, 23, 42, .045); --glow-1: rgba(2, 132, 199, .16); --glow-2: rgba(56, 189, 248, .10); }
-.login-screen {
-  height: 100%; display: grid; place-items: center; position: relative; overflow: hidden;
-  background:
-    radial-gradient(900px 500px at 50% -10%, var(--glow-1), transparent 70%),
-    radial-gradient(600px 400px at 100% 110%, var(--glow-2), transparent 70%),
-    var(--bg);
-}
-.login-screen::before {
-  content: ''; position: absolute; inset: 0; pointer-events: none;
-  background-image: linear-gradient(var(--grid-line) 1px, transparent 1px), linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
-  background-size: 40px 40px;
-  mask-image: radial-gradient(ellipse at center, #000 30%, transparent 75%);
-}
-.login-card { position: relative; width: 390px; max-width: calc(100vw - 32px); padding: 28px 28px 24px; display: flex; flex-direction: column; gap: 15px; background: var(--glass); backdrop-filter: blur(8px); box-shadow: 0 30px 80px -20px var(--shadow-strong); overflow: visible; }
+.login-screen { height: 100%; display: grid; place-items: center; position: relative; overflow: hidden; background: var(--bg); }
+.login-card { position: relative; width: 380px; max-width: calc(100vw - 32px); padding: 28px 28px 24px; display: flex; flex-direction: column; gap: 15px; background: var(--card); box-shadow: var(--pico-card-box-shadow); overflow: visible; }
 .login-card .banner { margin: 0; }
 .login-card button.primary { padding: 9px 13px; }
 .login-brand { display: flex; align-items: center; gap: 14px; margin-bottom: 6px; }
@@ -583,8 +550,8 @@ input[type=range] { accent-color: var(--accent); width: 100%; }
 .cursor { display: inline-block; width: 6px; height: 12px; margin-left: 4px; vertical-align: -1px; background: var(--accent); border-radius: 1px; animation: blink 1.1s steps(1) infinite; }
 @keyframes blink { 50% { opacity: 0; } }
 
-.avatar { flex: none; width: 32px; height: 32px; border-radius: 9px; display: inline-grid; place-items: center; font-weight: 700; font-size: 14px; background: linear-gradient(135deg, #38bdf8, #075985); color: #fff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12); }
-.avatar.small { width: 24px; height: 24px; font-size: 11px; border-radius: 7px; }
+.avatar { flex: none; width: 32px; height: 32px; border-radius: 50%; display: inline-grid; place-items: center; font-weight: 600; font-size: 14px; background: var(--accent-soft); color: var(--accent-text); }
+.avatar.small { width: 24px; height: 24px; font-size: 11px; }
 .sb-user { display: flex; align-items: center; gap: 10px; padding: 0 2px; }
 .sb-user-main { min-width: 0; }
 .sb-user-name { display: flex; align-items: center; font-weight: 600; color: var(--heading); }
@@ -609,11 +576,12 @@ input[type=range] { accent-color: var(--accent); width: 100%; }
 .steps code, .inline-code { background: var(--code-bg); border: 1px solid var(--line-soft); border-radius: 4px; padding: 0 4px; font-size: 11.5px; }
 
 /* Sign in with Heimdall */
-a.button { display: inline-flex; align-items: center; justify-content: center; gap: 9px; text-decoration: none; border: 1px solid var(--line); border-radius: 7px; padding: 9px 13px; font-weight: 600; color: var(--text); background: var(--card2); }
-a.button.primary { background: linear-gradient(180deg, var(--accent), var(--accent-strong)); border-color: var(--accent-strong); color: #fff; box-shadow: 0 6px 18px -8px var(--primary-glow); }
-a.button.primary:hover { filter: brightness(1.08); }
+a.button { display: inline-flex; align-items: center; justify-content: center; gap: 9px; text-decoration: none; border: 1px solid var(--line); border-radius: var(--radius); padding: 9px 13px; font-weight: 600; color: var(--text); background: transparent; }
+a.button:hover { background: var(--hover-tint); border-color: var(--line-hover); }
+a.button.primary { background: var(--pico-primary-background); border-color: var(--pico-primary-border); color: var(--pico-primary-inverse); }
+a.button.primary:hover { background: var(--pico-primary-hover-background); }
 a.button:focus-visible { outline: 2px solid var(--accent-line); outline-offset: 1px; }
-.sso-mark { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 5px; background: rgba(255, 255, 255, 0.2); font-size: 13px; line-height: 1; }
+.sso-mark { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 5px; background: var(--hover-tint-strong); font-size: 13px; line-height: 1; }
 .sub-id { display: block; margin-top: 8px; padding: 6px 8px; border-radius: 6px; background: var(--card2); font-size: 12px; user-select: all; word-break: break-all; }
 .login-or { display: flex; align-items: center; gap: 10px; color: var(--faint, var(--muted)); font-size: 12px; }
 .login-or::before, .login-or::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
