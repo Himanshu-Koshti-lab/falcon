@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 4.1.0 — 2026-12-18
+
+### Changed
+- **Profile menu at the top right.** Your avatar at the right end of the top bar opens a menu with who you are (name,
+  role, what it may do), the **Dark / Light** switch, **Account** and **Sign out**. It closes on Escape or a click
+  elsewhere. The sidebar keeps the views and the consumer box; the user block, theme switch and buttons at its foot
+  are gone (the collapsed rail shows no foot at all).
+
 ### Fixed
 - **The Kafka consumer re-read its first batch forever.** Falcon commits offsets itself (`eachBatchAutoResolve`
   off) but never called `resolveOffset`, and KafkaJS fetches from the last *resolved* offset, which is set only when

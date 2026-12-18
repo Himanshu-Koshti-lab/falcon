@@ -13,6 +13,12 @@ too** for shared computers.
 
 ![Signed out of Falcon](screenshots/signed-out.png)
 
+## Profile menu
+
+Your avatar at the top right: who is signed in, the theme switch, **Account** and **Sign out**.
+
+![Profile menu](screenshots/profile-menu.png)
+
 ## Users
 
 Password logins and Heimdall accounts in one list, each viewer or admin.
