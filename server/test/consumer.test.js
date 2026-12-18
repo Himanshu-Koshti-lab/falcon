@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { project, toRecord } from '../src/consumer.js'
+import { batchHandler, project, toRecord } from '../src/consumer.js'
 
 const fields = [{ name: 'swipeId' }, { name: 'cardLast4' }, { name: 'amount' }, { name: 'shop.name' }]
 
@@ -32,4 +32,50 @@ test('toRecord marks a record that is not a JSON object as malformed', () => {
     assert.equal(r.data, null)
     assert.equal(r.producer, null)
   }
+})
+
+/** A batch as KafkaJS hands it to eachBatch: offsets from..to on one partition. */
+function fakeBatch(from, to, partition = 0) {
+  const messages = []
+  for (let o = from; o <= to; o++) messages.push({ offset: String(o), value: Buffer.from(JSON.stringify({ swipeId: String(o) })), headers: {} })
+  return { topic: 'card-swipes-approved', partition, messages, lastOffset: () => String(to) }
+}
+const control = { heartbeat: async () => {}, isRunning: () => true, isStale: () => false }
+
+test('a stored batch is resolved and committed, so the next fetch starts after it', async () => {
+  const calls = []
+  const handle = batchHandler({
+    fields,
+    save: async (records) => records.length,
+    commit: async (offsets) => calls.push(['commit', offsets]),
+  })
+  await handle({ batch: fakeBatch(100, 104), resolveOffset: (o) => calls.push(['resolve', o]), ...control })
+  assert.deepEqual(calls, [
+    ['resolve', '104'],
+    ['commit', [{ topic: 'card-swipes-approved', partition: 0, offset: '105' }]],
+  ])
+})
+
+test('a batch that could not be stored is neither resolved nor committed', async () => {
+  const calls = []
+  const handle = batchHandler({ fields, save: async () => false, commit: async () => calls.push('commit') })
+  await handle({ batch: fakeBatch(0, 9), resolveOffset: () => calls.push('resolve'), ...control })
+  assert.deepEqual(calls, [])
+})
+
+test('the consumer moves through the topic instead of re-reading its first batch', async () => {
+  // KafkaJS fetches from the last resolved offset (set from the committed one on assignment). Before the fix the
+  // handler only committed, so every fetch returned the same batch and nothing new was ever stored.
+  let position = 0
+  const stored = new Set()
+  const handle = batchHandler({
+    fields,
+    save: async (records) => records.filter((r) => !stored.has(r.offset) && stored.add(r.offset)).length,
+    commit: async () => {},
+  })
+  for (let fetch = 0; fetch < 3; fetch++) {
+    await handle({ batch: fakeBatch(position, position + 9), resolveOffset: (o) => (position = Number(o) + 1), ...control })
+  }
+  assert.equal(position, 30)
+  assert.equal(stored.size, 30)
 })
