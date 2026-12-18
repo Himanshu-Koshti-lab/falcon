@@ -4,6 +4,7 @@ import DashboardView from './components/DashboardView'
 import EventsView from './components/EventsView'
 import SpendingView from './components/SpendingView'
 import Login from './components/Login'
+import UserMenu from './components/UserMenu'
 import RegistrationView from './components/RegistrationView'
 import Sidebar, { STATE_LABEL, TITLES, consumerTone, type View } from './components/Sidebar'
 import { AccountView, UsersView } from './components/UsersView'
@@ -107,7 +108,7 @@ function Console({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
 
   return (
     <div className="shell">
-      <Sidebar view={view} onView={setView} status={s} statusError={status.error} me={me} onSignOut={onSignOut} />
+      <Sidebar view={view} onView={setView} status={s} statusError={status.error} me={me} />
       <main className="workspace">
         <header className="topbar">
           <div className="crumbs">
@@ -139,6 +140,7 @@ function Console({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
               )}
             </>
           )}
+          <UserMenu me={me} onAccount={() => setView('account')} onSignOut={onSignOut} />
         </header>
 
         {status.error && !s && <div className="banner bad">Cannot reach the Falcon server: {status.error}</div>}
