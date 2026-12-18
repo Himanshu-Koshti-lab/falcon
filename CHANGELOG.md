@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- **The Kafka consumer re-read its first batch forever.** Falcon commits offsets itself (`eachBatchAutoResolve`
+  off) but never called `resolveOffset`, and KafkaJS fetches from the last *resolved* offset, which is set only when
+  partitions are assigned. So after each start or rebalance Falcon stored one batch, then fetched the same batch
+  again and again (stored as duplicates, so nothing), using a full CPU while the lag grew, until the next rebalance.
+  Each stored batch is now resolved before it is committed, so the consumer keeps moving through the topic.
+
 ## 4.0.0 — 2026-12-17
 
 People sign in with a Falcon password login **or with Heimdall**; signing out of Falcon leaves Heimdall signed in,

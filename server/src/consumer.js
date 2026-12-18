@@ -125,6 +125,29 @@ async function store(event, records, { heartbeat, isRunning, isStale }) {
   }
 }
 
+/**
+ * The eachBatch handler: cut the batch down to the approved fields, store it, then mark it processed and commit it.
+ *
+ * `resolveOffset` matters: with eachBatchAutoResolve off, KafkaJS fetches the next batch from the last *resolved*
+ * offset, which is set only when partitions are assigned. Committing alone moves the group's offset in Kafka but not
+ * the consumer's own position, so without it the same batch is fetched again and again (each re-read stored as
+ * duplicates, i.e. nothing) until the next rebalance: Falcon looks stuck while using a full CPU.
+ */
+export function batchHandler({ fields, save, commit, onStored = () => {} }) {
+  return async ({ batch, resolveOffset, heartbeat, isRunning, isStale }) => {
+    if (batch.messages.length === 0) return
+    const raw = batch.messages.map((m) => toRecord(m, batch.partition, fields))
+    const records = config.maskSensitive ? raw.map((r) => maskRecord(r, fields)) : raw
+    const added = await save(records, { heartbeat, isRunning, isStale })
+    if (added === false) return
+    // Stored: the consumer moves on, and Kafka may forget them for this group.
+    const last = batch.lastOffset()
+    resolveOffset(last)
+    await commit([{ topic: batch.topic, partition: batch.partition, offset: String(Number(last) + 1) }])
+    onStored(added)
+  }
+}
+
 async function startReader(reg) {
   const brokers = (config.kafkaBrokers || reg.bootstrapServers || '').split(',').map((s) => s.trim()).filter(Boolean)
   if (brokers.length === 0) throw new Error('ERS gave no bootstrapServers and FALCON_KAFKA_BROKERS is not set')
@@ -137,17 +160,15 @@ async function startReader(reg) {
   await c.run({
     autoCommit: false,
     eachBatchAutoResolve: false,
-    eachBatch: async ({ batch, heartbeat, isRunning, isStale }) => {
-      if (batch.messages.length === 0) return
-      const raw = batch.messages.map((m) => toRecord(m, batch.partition, fields))
-      const records = config.maskSensitive ? raw.map((r) => maskRecord(r, fields)) : raw
-      const added = await store(reg.event, records, { heartbeat, isRunning, isStale })
-      if (added === false) return
-      // Stored: now Kafka may forget them for this group.
-      await c.commitOffsets([{ topic: batch.topic, partition: batch.partition, offset: String(Number(batch.lastOffset()) + 1) }])
-      consumer.received += added
-      if (added > 0) consumer.lastEventAt = new Date().toISOString()
-    },
+    eachBatch: batchHandler({
+      fields,
+      save: (records, control) => store(reg.event, records, control),
+      commit: (offsets) => c.commitOffsets(offsets),
+      onStored: (added) => {
+        consumer.received += added
+        if (added > 0) consumer.lastEventAt = new Date().toISOString()
+      },
+    }),
   })
   if (paused) c.pause([{ topic: reg.topic }])
   reader = c
