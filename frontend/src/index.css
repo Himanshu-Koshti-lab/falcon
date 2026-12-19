@@ -592,6 +592,18 @@ input[type=range] { accent-color: var(--accent); width: 100%; }
 .chart .b-count { fill: var(--bar); }
 .reason-row.plain { cursor: default; grid-template-columns: minmax(120px, 1.25fr) minmax(60px, 1fr) 48px 38px; }
 .reason-row.plain .fill { background: var(--bar); }
+/* Spending: cards and merchants, click a row to filter by it */
+.grid-even { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+@media (max-width: 1100px) { .grid-even { grid-template-columns: 1fr; } }
+.rank-list { max-height: 330px; overflow-y: auto; }
+.rank-row { cursor: pointer; grid-template-columns: minmax(150px, 1.25fr) minmax(60px, 1fr) 56px 38px; }
+.rank-row .lbl { display: inline-flex; align-items: center; gap: 7px; }
+.rank-row .fill { background: var(--bar); }
+.rank-row.on { background: var(--accent-soft); border-color: var(--accent-line); }
+.rank-row.on .lbl { color: var(--heading); }
+.rank-row.on .fill { background: var(--accent); }
+.filter-note { padding: 7px 12px; border-radius: 8px; background: var(--accent-soft); border: 1px solid var(--accent-line); color: var(--text2); }
+.filter-note b { color: var(--heading); }
 .stats.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .json-cell { max-width: 520px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text2); }
 .json-cell .k { color: var(--faint); }
