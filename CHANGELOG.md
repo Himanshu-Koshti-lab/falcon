@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 4.2.0 — 2026-12-19
+
 ### Changed
 - **Full width.** The views use the whole window, as in Red Skull: no padding and no frames round the content. The
   stats, the cards of a page, the two columns and the Cards / Merchants list and detail are split by thin lines instead
