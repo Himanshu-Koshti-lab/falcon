@@ -157,7 +157,7 @@ function EntityDetail({ kind, item, months, onOpen }: {
 
       {insights.error && <div className="banner bad">{insights.error}</div>}
 
-      <section className="stats four" style={{ padding: 0 }}>
+      <section className="stats four">
         <div className="stat accent">
           <span className="stat-label">{kind === 'card' ? 'Spent' : 'Received'}</span>
           <span className="stat-value">{total && currency ? moneyShort(total.amount, currency) : '—'}</span>

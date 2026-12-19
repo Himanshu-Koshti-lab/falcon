@@ -251,7 +251,7 @@ export default function SpendingView() {
           </div>
         )}
 
-        <section className="stats four" style={{ padding: 0 }}>
+        <section className="stats four">
           <div className="stat accent">
             <span className="stat-label">Swipes this month</span>
             <span className="stat-value">{count(cur?.count)}</span>
