@@ -8,8 +8,6 @@
   a note says so (**Clear** shows all again). Two new panels rank the range's swipes **By card** (last 4 digits) and
   **By merchant** (who received them, with its category); click a row to filter by it, click it again to undo.
   `GET /api/insights` takes `card` and `merchant` and returns `cards` and `merchants`.
-
-### Added
 - **Heartbeat in the log.** Every 5 minutes Falcon logs one line, so `kubectl logs` shows it is alive even when no
   swipes arrive: `heartbeat: up 2h 13m · db UP · consumer RUNNING · stored 120 (+20) · lag 0 · last event … · rss 80MB`.
   `FALCON_HEARTBEAT_MS` sets the interval (`0` turns it off).
