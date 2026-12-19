@@ -3,6 +3,7 @@ import express from 'express'
 import { config } from './config.js'
 import { startConsumer, stopConsumer } from './consumer.js'
 import { seedUsers } from './auth.js'
+import { startHeartbeat, stopHeartbeat } from './heartbeat.js'
 import { migrate, pool } from './db.js'
 import { api } from './routes.js'
 
@@ -54,11 +55,13 @@ if (existsSync(config.publicDir)) {
 const server = app.listen(config.port, () => {
   console.log(`Falcon on http://localhost:${config.port} · ERS ${config.ersUrl}`)
   startConsumer()
+  startHeartbeat()
 })
 
 for (const signal of ['SIGTERM', 'SIGINT']) {
   process.on(signal, async () => {
     // Leave the Kafka group cleanly, so its partitions go to another member at once.
+    stopHeartbeat()
     await stopConsumer()
     server.close(() => pool.end().then(() => process.exit(0)))
     setTimeout(() => process.exit(0), 5000).unref()
