@@ -3,11 +3,11 @@
 ## Unreleased
 
 ### Added
-- **Spending by card and by merchant.** The Spending view has **Card** and **Merchant** pickers next to the range;
-  with one chosen, every number, chart and breakdown on the page is for that card's (or merchant's) swipes only, and
-  a note says so (**Clear** shows all again). Two new panels rank the range's swipes **By card** (last 4 digits) and
-  **By merchant** (who received them, with its category); click a row to filter by it, click it again to undo.
-  `GET /api/insights` takes `card` and `merchant` and returns `cards` and `merchants`.
+- **Cards and Merchants views** in the sidebar. Each lists every card (last 4 digits) or merchant of the last 3, 6 or
+  12 months, searchable and biggest spend first. Picking one shows its spend and swipes per month by category, its
+  categories, its recent swipes, and the other side: where a card was spent, or which cards paid a merchant. A click
+  there opens that merchant or card. `GET /api/cards` and `GET /api/merchants` list them; `GET /api/insights` takes
+  `card` and `merchant`, and `GET /api/events` takes `card` and `merchant` too.
 - **Heartbeat in the log.** Every 5 minutes Falcon logs one line, so `kubectl logs` shows it is alive even when no
   swipes arrive: `heartbeat: up 2h 13m · db UP · consumer RUNNING · stored 120 (+20) · lag 0 · last event … · rss 80MB`.
   `FALCON_HEARTBEAT_MS` sets the interval (`0` turns it off).
