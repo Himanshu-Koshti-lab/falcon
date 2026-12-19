@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, auth, SIGNED_OUT, type Me } from './api'
 import DashboardView from './components/DashboardView'
+import EntityView, { type Kind } from './components/EntityView'
 import EventsView from './components/EventsView'
 import SpendingView from './components/SpendingView'
 import Login from './components/Login'
@@ -15,7 +16,7 @@ import { readQuery, usePoll, writeQuery } from './hooks'
 function initialView(admin: boolean): View {
   const v = readQuery('view')
   if (v === 'users') return admin ? v : 'dashboard'
-  return v === 'spending' || v === 'events' || v === 'registration' || v === 'account' ? v : 'dashboard'
+  return v === 'spending' || v === 'cards' || v === 'merchants' || v === 'events' || v === 'registration' || v === 'account' ? v : 'dashboard'
 }
 
 /** Sign-in gate, as in EDS and PGaas: the console is only rendered for a signed-in user. */
@@ -88,6 +89,11 @@ function Console({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
     setViewState(v)
     writeQuery({ view: v === 'dashboard' ? '' : v })
   }
+  // From a card to a merchant it was spent at, and back.
+  const open = (kind: Kind, key: string) => {
+    writeQuery({ [kind]: key })
+    setView(kind === 'card' ? 'cards' : 'merchants')
+  }
 
   const s = status.data
   const c = s?.consumer
@@ -158,6 +164,8 @@ function Console({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
 
         {view === 'dashboard' && <DashboardView openEvents={() => setView('events')} />}
         {view === 'spending' && <SpendingView />}
+        {view === 'cards' && <EntityView key="card" kind="card" onOpen={open} />}
+        {view === 'merchants' && <EntityView key="merchant" kind="merchant" onOpen={open} />}
         {view === 'events' && <EventsView />}
         {view === 'registration' && <RegistrationView status={s} />}
         {view === 'users' && admin && <UsersView me={me} notify={notify} />}

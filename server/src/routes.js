@@ -131,7 +131,7 @@ const MERCHANTS_SHOWN = 50
 function ranked(rows, currency, limit) {
   const by = new Map()
   for (const r of rows) {
-    const t = by.get(r.key) ?? { key: r.key, category: null, count: 0, amount: 0, top: 0 }
+    const t = by.get(r.key) ?? { key: r.key, category: null, count: 0, amount: 0, top: 0, lastAt: null }
     const n = Number(r.n)
     t.count += n
     if (r.currency === currency && r.amount != null) t.amount += Number(r.amount)
@@ -140,6 +140,7 @@ function ranked(rows, currency, limit) {
       t.top = n
       t.category = categoryOf(r.mcc)
     }
+    if (r.last_at && (!t.lastAt || r.last_at > t.lastAt)) t.lastAt = r.last_at
     by.set(r.key, t)
   }
   const all = [...by.values()].sort((a, b) => b.amount - a.amount || b.count - a.count || a.key.localeCompare(b.key))
@@ -203,6 +204,43 @@ api.get('/insights', async (req, res) => {
   })
 })
 
+/** The currency most swipes in these rows used: amounts are summed in that one only, as in /insights. */
+function mainCurrency(rows) {
+  const by = new Map()
+  for (const r of rows) if (r.currency) by.set(r.currency, (by.get(r.currency) ?? 0) + Number(r.n))
+  return [...by.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] ?? null
+}
+
+// Every card, or every merchant, over the last months: for the Cards and Merchants views. Ranked by spend.
+const LIST_LIMIT = 1000
+
+for (const [path, key, extra] of [
+  ['/cards', CARD, 'NULL'],
+  ['/merchants', `data->>'merchant'`, `data->>'merchantCategory'`],
+]) {
+  api.get(path, async (req, res) => {
+    const months = Number(req.query.months ?? 6)
+    if (!MONTHS.includes(months)) return res.status(400).json({ message: `months must be one of ${MONTHS.join(', ')}` })
+    const rows = await pool.query(
+      `SELECT ${key} AS key, data->>'currency' AS currency, ${extra} AS mcc, count(*) AS n, max(received_at) AS last_at,
+              sum(CASE WHEN jsonb_typeof(data->'amount') = 'number' THEN (data->>'amount')::numeric END) AS amount
+       FROM events
+       WHERE received_at >= date_trunc('month', now()) - make_interval(months => $1 - 1)
+         AND NOT malformed AND ($2::text IS NULL OR event = $2) AND ${key} IS NOT NULL
+       GROUP BY 1, 2, 3`,
+      [months, consumer.registration?.event ?? null],
+    )
+    const currency = mainCurrency(rows.rows)
+    const { total, top } = ranked(rows.rows, currency, LIST_LIMIT)
+    res.json({
+      months,
+      currency,
+      total,
+      items: top.map(({ key: k, category, count, amount, lastAt }) => ({ key: k, category, count, amount, lastAt })),
+    })
+  })
+}
+
 api.get('/events', async (req, res) => {
   const limit = Math.min(Math.max(Number(req.query.limit ?? 50) || 50, 1), 200)
   const before = req.query.before ? Number(req.query.before) : null
@@ -216,6 +254,14 @@ api.get('/events', async (req, res) => {
   if (before) {
     params.push(before)
     where.push(`id < $${params.length}`)
+  }
+  if (typeof req.query.card === 'string' && req.query.card) {
+    params.push(req.query.card)
+    where.push(`${CARD} = $${params.length}`)
+  }
+  if (typeof req.query.merchant === 'string' && req.query.merchant) {
+    params.push(req.query.merchant)
+    where.push(`data->>'merchant' = $${params.length}`)
   }
   if (q) {
     params.push(`%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`)

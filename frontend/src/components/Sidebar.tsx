@@ -2,11 +2,13 @@ import { useEffect, useState } from 'react'
 import type { Me, Status } from '../api'
 import { ago, count } from '../format'
 
-export type View = 'dashboard' | 'spending' | 'events' | 'registration' | 'users' | 'account'
+export type View = 'dashboard' | 'spending' | 'cards' | 'merchants' | 'events' | 'registration' | 'users' | 'account'
 
 export const TITLES: Record<View, string> = {
   dashboard: 'Dashboard',
   spending: 'Spending',
+  cards: 'Cards',
+  merchants: 'Merchants',
   events: 'Events',
   registration: 'ERS registration',
   users: 'Users',
@@ -20,6 +22,8 @@ const ADMIN_NAV: NavItem[] = [{ id: 'users', glyph: '⚇', hint: 'Who may use Fa
 const NAV: NavItem[] = [
   { id: 'dashboard', glyph: '◰', hint: 'Events received over time, merchants, amounts' },
   { id: 'spending', glyph: '▥', hint: 'Swipes and spend per month, by category (grocery, fuel, dining…)' },
+  { id: 'cards', glyph: '▭', hint: 'Every card: its spend per month, categories and where it was spent' },
+  { id: 'merchants', glyph: '⌂', hint: 'Every merchant that received swipes: what it got per month and the cards that paid' },
   { id: 'events', glyph: '≡', hint: 'Every event received from ERS, newest first' },
   { id: 'registration', glyph: '⚿', hint: 'What Falcon may read: the ERS registration and its fields' },
 ]

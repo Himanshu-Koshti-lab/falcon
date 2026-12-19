@@ -79,6 +79,22 @@ export interface Insights {
   merchantsTotal: number
 }
 
+/** One card (key: last 4 digits) or merchant (key: its name) over the range, for the Cards and Merchants views. */
+export interface RankItem {
+  key: string
+  category: string | null
+  count: number
+  amount: number
+  lastAt: string | null
+}
+
+export interface RankList {
+  months: number
+  currency: string | null
+  total: number
+  items: RankItem[]
+}
+
 export interface SpendFilter {
   card: string | null
   merchant: string | null
@@ -248,7 +264,16 @@ export const api = {
     if (f.merchant) q.set('merchant', f.merchant)
     return call<Insights>(`/insights?${q}`)
   },
-  events: (q: string, before?: number) => call<EventRow[]>(`/events?limit=50${q ? `&q=${encodeURIComponent(q)}` : ''}${before ? `&before=${before}` : ''}`),
+  events: (q: string, before?: number, f?: Partial<SpendFilter>, limit = 50) => {
+    const p = new URLSearchParams({ limit: String(limit) })
+    if (q) p.set('q', q)
+    if (before) p.set('before', String(before))
+    if (f?.card) p.set('card', f.card)
+    if (f?.merchant) p.set('merchant', f.merchant)
+    return call<EventRow[]>(`/events?${p}`)
+  },
+  cards: (months: number) => call<RankList>(`/cards?months=${months}`),
+  merchants: (months: number) => call<RankList>(`/merchants?months=${months}`),
   pause: () => call<{ state: string }>('/consumer/pause', { method: 'POST' }),
   resume: () => call<{ state: string }>('/consumer/resume', { method: 'POST' }),
 }
