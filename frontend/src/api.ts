@@ -68,6 +68,20 @@ export interface Insights {
   categories: { name: string; count: number; amount: number }[]
   /** Whether the ERS registration includes merchantCategory; null before ERS answered. */
   categoryField: boolean | null
+  /** The filters these numbers are for (last 4 digits; merchant name), null for all. */
+  card: string | null
+  merchant: string | null
+  /** Per card over the range, by spend: filtered by merchant, not by card. The top 50; cardsTotal counts them all. */
+  cards: { card: string; count: number; amount: number }[]
+  cardsTotal: number
+  /** Per merchant (who received the swipe) over the range, by spend: filtered by card, not by merchant. */
+  merchants: { name: string; category: string | null; count: number; amount: number }[]
+  merchantsTotal: number
+}
+
+export interface SpendFilter {
+  card: string | null
+  merchant: string | null
 }
 
 export interface EventRow {
@@ -228,7 +242,12 @@ const call = <T>(path: string, init?: { method: string }) => request<T>(init?.me
 export const api = {
   status: () => call<Status>('/status'),
   stats: (minutes: number) => call<Stats>(`/stats?minutes=${minutes}`),
-  insights: (months: number) => call<Insights>(`/insights?months=${months}`),
+  insights: (months: number, f: SpendFilter) => {
+    const q = new URLSearchParams({ months: String(months) })
+    if (f.card) q.set('card', f.card)
+    if (f.merchant) q.set('merchant', f.merchant)
+    return call<Insights>(`/insights?${q}`)
+  },
   events: (q: string, before?: number) => call<EventRow[]>(`/events?limit=50${q ? `&q=${encodeURIComponent(q)}` : ''}${before ? `&before=${before}` : ''}`),
   pause: () => call<{ state: string }>('/consumer/pause', { method: 'POST' }),
   resume: () => call<{ state: string }>('/consumer/resume', { method: 'POST' }),
