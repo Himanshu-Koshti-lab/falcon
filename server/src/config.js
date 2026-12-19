@@ -23,6 +23,8 @@ export const config = {
   registrationCheckMs: int('FALCON_ERS_CHECK_MS', 60_000),
   // Until ERS answers, or after an error, ask again this often.
   retryMs: int('FALCON_RETRY_MS', 5000),
+  // How often Falcon logs a heartbeat line (uptime, database, consumer state, events stored, lag). 0 turns it off.
+  heartbeatMs: int('FALCON_HEARTBEAT_MS', 300_000),
   // Kafka brokers to use instead of the bootstrapServers ERS hands out: for a local run against a kind ERS, whose
   // address is only reachable inside the cluster. Comma-separated.
   kafkaBrokers: process.env.FALCON_KAFKA_BROKERS ?? '',

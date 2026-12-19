@@ -10,6 +10,7 @@ Everything is an environment variable.
 | `PORT` | `8099` | HTTP port |
 | `FALCON_ERS_CHECK_MS` | `60000` | How often Falcon asks ERS whether its registration still stands (it stops reading on 401) |
 | `FALCON_RETRY_MS` | `5000` | Until ERS answers, or after an error, ask again this often |
+| `FALCON_HEARTBEAT_MS` | `300000` | Log a `heartbeat:` line this often (uptime, database, consumer state, events stored since the last one, lag); `0` turns it off |
 | `FALCON_KAFKA_BROKERS` | (none) | Kafka brokers to use instead of the `bootstrapServers` ERS hands out: for a local run against the kind ERS |
 | `FALCON_MASK_SENSITIVE` | `true` | Mask the registration's sensitive fields before storing them |
 | `FALCON_ADMIN_USERNAME` | `admin` | The first admin password login, created at start-up when that username does not exist yet |

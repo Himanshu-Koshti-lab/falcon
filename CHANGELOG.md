@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added
+- **Heartbeat in the log.** Every 5 minutes Falcon logs one line, so `kubectl logs` shows it is alive even when no
+  swipes arrive: `heartbeat: up 2h 13m · db UP · consumer RUNNING · stored 120 (+20) · lag 0 · last event … · rss 80MB`.
+  `FALCON_HEARTBEAT_MS` sets the interval (`0` turns it off).
+
 ## 4.1.0 — 2026-12-18
 
 ### Changed
