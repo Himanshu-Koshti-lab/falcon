@@ -16,7 +16,7 @@ generator ──► card-swipes ──► EDS (validate) ──► card-swipes-a
                                    └──── ERS: may publish / may read ───────┘   (asked every minute, never per event)
 ```
 
-Stack: Node + Express 5, `pg`, React 19 + Vite, the same design system as EDS, ERS, Hawkeye and Red Skull (sky accent).
+Stack: Node + Express 5, `pg`, React 19 + Vite, the same design system as EDS, ERS, Hawkeye and Red Skull (ocean-blue accent).
 
 ## Screenshots
 
