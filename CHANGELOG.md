@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Changed
+- **Full width.** The views use the whole window, as in Red Skull: no padding and no frames round the content. The
+  stats, the cards of a page, the two columns and the Cards / Merchants list and detail are split by thin lines instead
+  of gaps. The top bar has a line under it.
+
 ### Added
 - **Cards and Merchants views** in the sidebar. Each lists every card (last 4 digits) or merchant of the last 3, 6 or
   12 months, searchable and biggest spend first. Picking one shows its spend and swipes per month by category, its

@@ -56,7 +56,7 @@ export default function DashboardView({ openEvents }: { openEvents: () => void }
 
         {stats.error && <div className="banner bad">{stats.error}</div>}
 
-        <section className="stats four" style={{ padding: 0 }}>
+        <section className="stats four">
           <div className="stat accent">
             <span className="stat-label">Events received</span>
             <span className="stat-value">{count(s?.total)}</span>
@@ -97,7 +97,7 @@ export default function DashboardView({ openEvents }: { openEvents: () => void }
             <div className="card-body">{s ? asTable ? <TimelineTable data={s} /> : <TimelineChart data={s} /> : <div className="chart-empty">Loading…</div>}</div>
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div className="stack">
             <div className="card">
               <div className="card-head">
                 <span className="card-title">Top merchants</span>
