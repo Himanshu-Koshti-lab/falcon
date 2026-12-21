@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+### Added
+- **About** (`ⓘ About` at the top right, `#about`): how swipes reach Falcon, and how to build a consumer like it. A moving diagram plays the messages
+  between your app and Falcon in order, followed by the steps with copyable snippets, code examples and a
+  who-talks-to-whom table. No API change.
 
 ## 4.3.0 — 2026-12-19
 ### Changed
