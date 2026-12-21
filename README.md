@@ -36,6 +36,14 @@ Stack: Node + Express 5, `pg`, React 19 + Vite, the same design system as EDS, E
 
 More in [docs/screenshots.md](docs/screenshots.md).
 
+## About
+
+**ⓘ About** (top right, or `#about`) shows how swipes reach Falcon, and how to build a consumer like it: a moving diagram of who talks to whom, the steps with copyable snippets, code examples and how each call is secured.
+
+| The About page | Who talks to whom, in order |
+|---|---|
+| ![About: what Falcon is and how to connect your app](docs/screenshots/about.png) | ![The moving diagram of the messages between your app and Falcon](docs/screenshots/about-flow.gif) |
+
 ## Run it
 
 In kind (namespace `product-dev`, next to EDS and ERS):

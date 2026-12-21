@@ -12,6 +12,7 @@ import { AccountView, UsersView } from './components/UsersView'
 import { Toast, type Notify } from './components/ui'
 import { errorText } from './format'
 import { readQuery, usePoll, writeQuery } from './hooks'
+import AboutButton from './components/About'
 
 function initialView(admin: boolean): View {
   const v = readQuery('view')
@@ -146,6 +147,7 @@ function Console({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
               )}
             </>
           )}
+          <AboutButton />
           <UserMenu me={me} onAccount={() => setView('account')} onSignOut={onSignOut} />
         </header>
 

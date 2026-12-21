@@ -51,3 +51,11 @@ against the previous period), and the period picker on the left.
 **Quarterly (light)**
 
 ![Spend breakdown, quarterly, light theme](screenshots/spending-breakdown-quarterly-light.png)
+
+## About
+
+**ⓘ About** at the top right: how swipes reach Falcon, and how to build a consumer like it, with a moving diagram of who talks to whom.
+
+![About](screenshots/about.png)
+
+![The moving diagram](screenshots/about-flow.gif)
