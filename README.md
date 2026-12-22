@@ -32,7 +32,7 @@ Stack: Node + Express 5, `pg`, React 19 + Vite, the same design system as EDS, E
 |---|---|
 | ![Spending view, swipes per month](docs/screenshots/spending-swipes-light.png) | ![Spending view, spend per month with tooltip](docs/screenshots/spending-spend-hover.png) |
 
-![Spend breakdown by category, monthly](docs/screenshots/spending-breakdown-monthly-dark.png)
+![Spend breakdown by category, quarterly](docs/screenshots/spending-breakdown-quarterly-light.png)
 
 More in [docs/screenshots.md](docs/screenshots.md).
 
