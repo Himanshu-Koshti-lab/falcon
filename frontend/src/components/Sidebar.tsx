@@ -53,7 +53,7 @@ export const STATE_LABEL: Record<Status['consumer']['state'], string> = {
   ERROR: 'error',
 }
 
-/** Left rail: brand, views and the consumer's state (the signed-in user, theme and sign-out are in the profile menu). Collapses to icons (button or the [ key). */
+/** Left rail: brand, views and the consumer's state (the signed-in user, settings and sign-out are in the profile menu). Collapses to icons (button or the [ key). */
 export default function Sidebar({
   view,
   onView,
