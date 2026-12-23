@@ -111,6 +111,8 @@ deploy: kind-load check-token
 	@# Falcon waits for the Secret falcon-db, which its pgaas-agent sidecar writes once PGaas sends the credentials.
 	kubectl -n $(NS) rollout status deploy/falcon --timeout=300s || \
 	  { echo "Still waiting for the database: kubectl -n $(NS) logs deploy/falcon -c pgaas-agent"; exit 1; }
+	@# The pod's ServiceAccount used to be called falcon-pgaas-agent; now that no pod runs as it, it goes.
+	@kubectl -n $(NS) delete serviceaccount/falcon-pgaas-agent --ignore-not-found >/dev/null
 	@$(USES_VAULT) || kubectl -n $(NS) get secret falcon-ers-key >/dev/null 2>&1 || echo "No ERS key yet: Falcon runs but reads nothing. Register it in ERS, then: make ers-key"
 	@$(USES_VAULT) || kubectl -n $(NS) get secret falcon-heimdall >/dev/null 2>&1 || echo "No Heimdall client secret yet: only password logins work. Register falcon at Heimdall (docs/heimdall.md), then: make heimdall-secret"
 	@echo "Now: make port-forward  ->  http://localhost:$(LOCAL_PORT)"
