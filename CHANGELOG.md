@@ -1,5 +1,17 @@
 # Changelog
 
+## 4.5.0 — 2026-12-23
+### Added
+- **Secrets from Vault Manager.** In kind, the ERS key and the Heimdall client secret are read from Vault Manager each
+  time the pod starts, by the `vault-agent` init container, which signs in with the pod's own ServiceAccount token: no
+  vault credential is stored. Setup: `docs/vault.md`.
+- `FALCON_SECRETS_DIR`: a directory with one file per setting. The files win over the environment.
+
+### Changed
+- In kind, Falcon does not start when the vault is down, refuses access or lacks a key. Running pods are not affected.
+- `make ers-key` and `make heimdall-secret` no longer affect Falcon in kind. `make backend` still uses the Heimdall one.
+- The Registration and About pages, the docs and `make deploy` point to Vault Manager.
+
 ## 4.4.1 — 2026-12-23
 ### Changed
 - **Bolder text.** The base font weight is 500 instead of 400, so body text no longer looks faint.

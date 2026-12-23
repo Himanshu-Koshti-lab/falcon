@@ -52,6 +52,7 @@ image:
 # Falcon in the local kind cluster: namespace product-$(ENV), its database from PGaas in infra-$(ENV), ERS in the
 # same namespace. Manifests in deploy/overlays/$(ENV)/.
 #   make pgaas-token    store the app token a PGaas admin issued for falcon/dev (once; asks for it, does not echo it)
+#   With Vault Manager (docs/vault.md, on in dev) the next two are not used in kind; heimdall-secret still serves `make backend`.
 #   make ers-key        store the access key of Falcon's ERS registration (once; asks for it, does not echo it)
 #   make heimdall-secret store Falcon's client secret at Heimdall (once; asks for it, does not echo it)
 #   make deploy         image → load into kind → apply → wait for the database
@@ -61,6 +62,8 @@ KIND_CLUSTER ?= learn
 ENV          ?= dev
 NS           := product-$(ENV)
 OVERLAY      := deploy/overlays/$(ENV)
+# True when the overlay takes the ERS key and Heimdall secret from Vault Manager (docs/vault.md), not from Secrets.
+USES_VAULT   := grep -q "^ *- .*components/vault-agent" $(OVERLAY)/kustomization.yaml
 # Local ports per environment: dev 8199 (8099 is the local run).
 LOCAL_PORT   ?= 8199
 
@@ -108,8 +111,8 @@ deploy: kind-load check-token
 	@# Falcon waits for the Secret falcon-db, which its pgaas-agent sidecar writes once PGaas sends the credentials.
 	kubectl -n $(NS) rollout status deploy/falcon --timeout=300s || \
 	  { echo "Still waiting for the database: kubectl -n $(NS) logs deploy/falcon -c pgaas-agent"; exit 1; }
-	@kubectl -n $(NS) get secret falcon-ers-key >/dev/null 2>&1 || echo "No ERS key yet: Falcon runs but reads nothing. Register it in ERS, then: make ers-key"
-	@kubectl -n $(NS) get secret falcon-heimdall >/dev/null 2>&1 || echo "No Heimdall client secret yet: only password logins work. Register falcon at Heimdall (docs/heimdall.md), then: make heimdall-secret"
+	@$(USES_VAULT) || kubectl -n $(NS) get secret falcon-ers-key >/dev/null 2>&1 || echo "No ERS key yet: Falcon runs but reads nothing. Register it in ERS, then: make ers-key"
+	@$(USES_VAULT) || kubectl -n $(NS) get secret falcon-heimdall >/dev/null 2>&1 || echo "No Heimdall client secret yet: only password logins work. Register falcon at Heimdall (docs/heimdall.md), then: make heimdall-secret"
 	@echo "Now: make port-forward  ->  http://localhost:$(LOCAL_PORT)"
 
 status:

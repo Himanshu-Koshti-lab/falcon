@@ -7,7 +7,7 @@ Everything is an environment variable.
 | `DATABASE_URL` | (required) | PostgreSQL URL. kind: from the Secret `falcon-db` that pgaas-agent writes. Local: `scripts/pgaas-db.sh` |
 | `ERS_URL` | `http://localhost:8098` | ERS. kind: `http://ers.product-dev.svc.cluster.local:8098`; `make backend`: `http://localhost:8198` |
 | `FALCON_SECRETS_DIR` | (none) | A directory with one file per setting, named after it; the files win over the environment. kind: `/vault/secrets`, written by vault-agent ([vault.md](vault.md)) |
-| `ERS_KEY` | (none) | The ERS access key (`ers_…`). kind: Secret `falcon-ers-key` (`make ers-key`). Never sent to the browser |
+| `ERS_KEY` | (none) | The ERS access key (`ers_…`). kind: from Vault Manager ([vault.md](vault.md)). Never sent to the browser |
 | `PORT` | `8099` | HTTP port |
 | `FALCON_ERS_CHECK_MS` | `60000` | How often Falcon asks ERS whether its registration still stands (it stops reading on 401) |
 | `FALCON_RETRY_MS` | `5000` | Until ERS answers, or after an error, ask again this often |
@@ -21,7 +21,7 @@ Everything is an environment variable.
 | `HEIMDALL_ISSUER` | `http://localhost:8196` | Heimdall's issuer: where browsers go to sign in, and the `iss` Falcon checks in ID tokens ([sign-in](heimdall.md)) |
 | `HEIMDALL_URL` | (the issuer) | Another address of the same Heimdall for Falcon's own calls (discovery, token, keys). kind: `http://heimdall.infra-dev.svc.cluster.local:8096` |
 | `FALCON_OIDC_CLIENT_ID` | `falcon` | Falcon's client ID at Heimdall |
-| `FALCON_OIDC_CLIENT_SECRET` | (none) | Its client secret. kind: Secret `falcon-heimdall` (`make heimdall-secret`). Never sent to the browser. Unset: no Heimdall button, password logins only |
+| `FALCON_OIDC_CLIENT_SECRET` | (none) | Its client secret. kind: from Vault Manager ([vault.md](vault.md)). Never sent to the browser. Unset: no Heimdall button, password logins only |
 | `FALCON_PUBLIC_URL` | `http://localhost:8099` | Where browsers reach Falcon: Heimdall sends them back to `<this>/api/auth/callback`, which must be registered there. kind: `http://localhost:8199`; `make backend`: `http://localhost:5177` |
 | `FALCON_ADMINS` | (none) | Heimdall accounts (their `sub`, comma-separated) added as admin at start-up when Falcon does not know them yet. Falcon refuses to start without any admin (password or Heimdall) |
 | `FALCON_VIEWERS` | (none) | The same, as read-only viewers. Known users are never changed from here: roles are managed on the Users screen |
