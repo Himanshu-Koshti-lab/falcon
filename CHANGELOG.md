@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 4.5.1 — 2026-12-23
 ### Changed
 - **The pod's ServiceAccount is now `falcon`** (was `falcon-pgaas-agent`), named after the app. The Service, Role and
   RoleBinding `falcon-pgaas-agent` keep their names, so the PGaas registry entry is unchanged. Before deploying, allow
