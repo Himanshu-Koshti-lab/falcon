@@ -1,4 +1,7 @@
 // Every setting comes from the environment (docs/configuration.md lists them).
+import { loadSecretFiles } from './secretFiles.js'
+
+loadSecretFiles()
 
 function int(name, fallback) {
   const raw = process.env[name]
