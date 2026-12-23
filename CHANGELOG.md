@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+### Changed
+- In kind, ERS is reached at its new Service name `event-register-service`.
+
 ## 4.5.1 — 2026-12-23
 ### Changed
 - **The pod's ServiceAccount is now `falcon`** (was `falcon-pgaas-agent`), named after the app. The Service, Role and
