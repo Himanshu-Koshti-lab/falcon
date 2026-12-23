@@ -24,7 +24,7 @@ pgaas-agent runs **in Falcon's pod**, as a native sidecar (an init container wit
 `kubectl get pods` shows one pod, `falcon-…  2/2`. It starts first; on the very first start Falcon waits for the
 Secret `falcon-db` that the agent writes once PGaas delivers.
 
-- **Only the agent has a Kubernetes token.** The pod runs as the ServiceAccount `falcon-pgaas-agent` with
+- **Only the agent has a Kubernetes token.** The pod runs as the ServiceAccount `falcon` with
   `automountServiceAccountToken: false`; the projected volume `agent-sa` (token, CA, namespace) is mounted into the
   agent container alone. The Falcon container has no `/var/run/secrets/kubernetes.io/serviceaccount`.
 - **The registry address did not change.** The Service `falcon-pgaas-agent` now selects the Falcon pods and targets

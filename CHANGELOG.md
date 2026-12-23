@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+### Changed
+- **The pod's ServiceAccount is now `falcon`** (was `falcon-pgaas-agent`), named after the app. The Service, Role and
+  RoleBinding `falcon-pgaas-agent` keep their names, so the PGaas registry entry is unchanged. Before deploying, allow
+  `product-dev` / `falcon` on the application's Kubernetes access tab in Vault Manager. `make deploy` removes the old account.
+
 ## 4.5.0 — 2026-12-23
 ### Added
 - **Secrets from Vault Manager.** In kind, the ERS key and the Heimdall client secret are read from Vault Manager each

@@ -12,8 +12,9 @@
 apiVersion: v1
 kind: ServiceAccount
 metadata:
-  name: falcon-pgaas-agent
-  labels: {app.kubernetes.io/name: falcon-pgaas-agent, app.kubernetes.io/part-of: falcon}
+  # The pod's identity, named after the app. The Role, RoleBinding and Service below are pgaas-agent's.
+  name: falcon
+  labels: {app.kubernetes.io/name: falcon, app.kubernetes.io/part-of: falcon}
 # No token mounted by default: falcon.yaml mounts one into the agent container only, so the app has none.
 automountServiceAccountToken: false
 ---
@@ -38,7 +39,7 @@ metadata:
   name: falcon-pgaas-agent
 roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: falcon-pgaas-agent}
 subjects:
-  - {kind: ServiceAccount, name: falcon-pgaas-agent}
+  - {kind: ServiceAccount, name: falcon}
 ---
 # The address in the PGaas registry. It keeps its name, so the registry entry did not change when the agent moved
 # into Falcon's pod: it now selects the Falcon pods and reaches the sidecar's port.

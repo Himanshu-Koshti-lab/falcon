@@ -12,7 +12,7 @@ This needs a Vault Manager with Kubernetes access, running in `infra-dev`.
 
 1. In the vault-manager repo: `make agent-image`.
 2. In Vault Manager: create the application `falcon`. In **dev**, add the secrets `ERS_KEY` and `FALCON_OIDC_CLIENT_SECRET`.
-3. On its **Kubernetes access** tab, add namespace `product-dev`, ServiceAccount `falcon-pgaas-agent` (the one Falcon's pod runs as).
+3. On its **Kubernetes access** tab, add namespace `product-dev`, ServiceAccount `falcon` (the one Falcon's pod runs as).
 4. Here: `make deploy`. Then check `kubectl -n product-dev logs deploy/falcon -c vault-agent`.
 5. Once it works, delete the old ERS key: `kubectl -n product-dev delete secret falcon-ers-key`. Keep `falcon-heimdall` if
    you run Falcon locally: `make backend` reads it, and without it only password logins work there.
