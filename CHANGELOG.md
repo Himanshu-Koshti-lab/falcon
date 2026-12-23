@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 4.5.2 — 2026-12-23
 ### Changed
 - In kind, ERS is reached at its new Service name `event-register-service`.
 
