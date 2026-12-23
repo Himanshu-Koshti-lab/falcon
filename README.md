@@ -50,9 +50,8 @@ In kind (namespace `product-dev`, next to EDS and ERS):
 
 ```bash
 make pgaas-token      # once: the app token a PGaas admin issued for falcon/dev
+# once: put the ERS key and the Heimdall client secret in Vault Manager (docs/vault.md); Falcon does not start without them
 make deploy           # image → kind → apply → wait for the database
-make ers-key          # once: the key of Falcon's approved ERS registration (docs/ers-registration.md)
-make heimdall-secret  # once: Falcon's client secret at Heimdall (docs/heimdall.md)
 make port-forward     # http://localhost:8199
 ```
 
@@ -64,6 +63,7 @@ open http://localhost:5177.
 | | |
 |---|---|
 | [docs/ers-registration.md](docs/ers-registration.md) | Getting Falcon its ERS access key |
+| [docs/vault.md](docs/vault.md) | The ERS key and Heimdall client secret from Vault Manager, with no stored credential |
 | [docs/heimdall.md](docs/heimdall.md) | Sign-in: password logins and Heimdall; who gets in, registering Falcon, troubleshooting |
 | [docs/configuration.md](docs/configuration.md) | Environment variables |
 | [docs/api.md](docs/api.md) | The HTTP API the UI uses |

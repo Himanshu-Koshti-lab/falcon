@@ -52,13 +52,12 @@ As a Heimdall admin, **My apps → Register app** (or `POST /api/clients`):
 | Scopes | `openid profile email` |
 | Ask for consent | no (Falcon is a first-party app) |
 
-Heimdall shows the client secret **once**. Store it without echoing it:
+Heimdall shows the client secret **once**. Save it as `FALCON_OIDC_CLIENT_SECRET` in Vault Manager (application `falcon`,
+dev), then `kubectl -n product-dev rollout restart deploy/falcon` ([vault.md](vault.md)).
 
-```bash
-make heimdall-secret    # Secret falcon-heimdall, key FALCON_OIDC_CLIENT_SECRET; restarts Falcon
-```
+For local runs, also `make heimdall-secret`: `make backend` reads it from the Secret `falcon-heimdall`.
 
-Lost it? Heimdall → My apps → Falcon → **New secret**, then `make heimdall-secret` again (the old one stops working).
+Lost it? Heimdall → My apps → Falcon → **New secret**, then store it again in both places (the old one stops working).
 
 ## Two addresses for Heimdall
 
@@ -91,9 +90,9 @@ The sign-in page says what went wrong (`?signin=…`), and Falcon's log says why
 
 | Page says | Log / cause | Fix |
 |---|---|---|
-| (no Heimdall button) | `FALCON_OIDC_CLIENT_SECRET` is not set (start-up log says so) | `make heimdall-secret` |
+| (no Heimdall button) | `FALCON_OIDC_CLIENT_SECRET` is not set (start-up log says so) | Set it: in kind in Vault Manager, locally `make heimdall-secret` |
 | Heimdall cannot be reached | `sign-in: … fetch failed`: Heimdall down, or wrong `HEIMDALL_URL` | `kubectl -n infra-dev get pods -l app.kubernetes.io/name=heimdall` |
-| Heimdall sign-in did not complete | `Heimdall answered 401 … invalid_client`: missing or wrong client secret | `make heimdall-secret` |
+| Heimdall sign-in did not complete | `Heimdall answered 401 … invalid_client`: missing or wrong client secret | Update it: in kind in Vault Manager and restart Falcon, locally `make heimdall-secret` |
 | (Heimdall shows an error page instead) | `redirect_uri` not registered for this address | add it to the Falcon app at Heimdall |
 | Heimdall sign-in did not complete | `ID token issuer … is not …` | `HEIMDALL_ISSUER` must equal Heimdall's `HEIMDALL_ISSUER` |
 | That sign-in expired | the sign-in took over 10 minutes, Falcon restarted meanwhile, or the callback was opened in another browser | sign in again |

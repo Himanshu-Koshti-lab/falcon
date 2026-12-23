@@ -11,7 +11,8 @@ ERS decides whether it may: Falcon needs the key of an approved **CONSUMER** reg
 3. An ERS **admin approves** it.
 4. On the registration, **issue the key**. ERS shows it once (`ers_…`); it stores only a hash.
 5. Give it to Falcon:
-   - kind: `make ers-key` (asks for it without echoing, saves the Secret `falcon-ers-key`, restarts Falcon)
+   - kind: save it as `ERS_KEY` in Vault Manager (application `falcon`, dev), then
+     `kubectl -n product-dev rollout restart deploy/falcon` ([vault.md](vault.md))
    - local: `ERS_KEY=ers_… FALCON_KAFKA_BROKERS=localhost:19092 make backend` (the Kafka address ERS hands out in
      kind only works inside the cluster)
 
@@ -46,6 +47,6 @@ ERS decides whether it may: Falcon needs the key of an approved **CONSUMER** reg
 
 | State | Meaning | What to do |
 |---|---|---|
-| revoked in ERS | ERS answered 401: the key is unknown, replaced or the registration revoked. Falcon left the group | Request access again, issue a key, `make ers-key` |
+| revoked in ERS | ERS answered 401: the key is unknown, replaced or the registration revoked. Falcon left the group | Request access again, issue a key, update `ERS_KEY` in Vault Manager and restart Falcon |
 | error: … DIRECT CONSUMER | The key is for an ERS-API or producer registration | Request a CONSUMER registration through Kafka direct |
 | error: ERS unreachable | ERS did not answer | Nothing: Falcon keeps reading with the last approval and asks again |

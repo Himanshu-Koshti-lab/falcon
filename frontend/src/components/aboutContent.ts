@@ -36,7 +36,7 @@ export const ABOUT: AboutContent = {
     {
       title: 'Give the key to Falcon',
       body: 'Without a key Falcon runs, says "no ERS key" and reads nothing.',
-      code: 'make ers-key        # kind: asks without echoing, saves Secret falcon-ers-key, restarts Falcon\n\n# local:\nERS_KEY=ers_… FALCON_KAFKA_BROKERS=localhost:19092 make backend',
+      code: '# kind: save it as ERS_KEY in Vault Manager (application falcon, dev), then\nkubectl -n product-dev rollout restart deploy/falcon\n\n# local:\nERS_KEY=ers_… FALCON_KAFKA_BROKERS=localhost:19092 make backend',
     },
     {
       title: 'Sign in',

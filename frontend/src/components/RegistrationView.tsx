@@ -87,7 +87,7 @@ export default function RegistrationView({ status }: { status: Status | null }) 
                 <li>An ERS admin approves it.</li>
                 <li>On the registration, issue the access key. ERS shows it once.</li>
                 <li>
-                  Give it to Falcon: in kind <span className="inline-code">make ers-key</span> (it saves the Secret falcon-ers-key and restarts Falcon); locally{' '}
+                  Give it to Falcon: in kind, save it as <span className="inline-code">ERS_KEY</span> in Vault Manager (application falcon, dev) and restart Falcon; locally{' '}
                   <span className="inline-code">ERS_KEY=ers_… make backend</span>.
                 </li>
               </ol>
