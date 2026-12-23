@@ -5,6 +5,9 @@ namespace: product-dev
 resources:
   - namespace.yaml
   - ../../base
+# ERS_KEY and the Heimdall client secret come from Vault Manager (docs/vault.md). Remove to use the Secrets again.
+components:
+  - ../../components/vault-agent
 # The first password logins, created on Falcon's first start: admin and viewer (read-only). These are the same
 # dev-only passwords as `make backend`. A real environment would
 # create this Secret by hand instead of keeping passwords in git. Heimdall accounts are let in by sub (below).
@@ -31,6 +34,9 @@ patches:
                 env:
                   - {name: PGAAS_ENV, value: dev}
                   - {name: PGAAS_URL, value: "http://pgaas.infra-dev.svc.cluster.local:8090"}
+              - name: vault-agent
+                env:
+                  - {name: VAULT_URL, value: "http://vault-manager.infra-dev.svc.cluster.local:8080"}
             containers:
               - name: falcon
                 env:

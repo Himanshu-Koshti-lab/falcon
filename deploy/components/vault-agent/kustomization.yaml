@@ -1,0 +1,45 @@
+# Falcon reads ERS_KEY and FALCON_OIDC_CLIENT_SECRET from Vault Manager at startup, with no stored credential:
+# vault-agent signs in with the pod's own ServiceAccount token (docs/vault.md). An overlay turns it on under "components".
+# The files win over the Secrets falcon-ers-key and falcon-heimdall, which can be deleted once this works.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+patches:
+  - target: {kind: Deployment, name: falcon}
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: {name: falcon}
+      spec:
+        template:
+          spec:
+            initContainers:
+              - name: vault-agent
+                image: vault-agent:1.0.0
+                imagePullPolicy: IfNotPresent   # built and loaded into kind by `make agent-image` in the vault-manager repo
+                env:
+                  - {name: VAULT_URL, value: VAULT}   # set by the overlay
+                  - {name: VAULT_KEYS, value: "ERS_KEY,FALCON_OIDC_CLIENT_SECRET"}
+                volumeMounts:
+                  - {name: vault-token, mountPath: /var/run/secrets/vault, readOnly: true}
+                  - {name: vault-secrets, mountPath: /vault/secrets}
+                resources:
+                  requests: {cpu: 10m, memory: 32Mi}
+                  limits: {memory: 64Mi}
+                securityContext:
+                  allowPrivilegeEscalation: false
+                  readOnlyRootFilesystem: true
+                  capabilities: {drop: [ALL]}
+            containers:
+              - name: falcon
+                env:
+                  - {name: FALCON_SECRETS_DIR, value: /vault/secrets}
+                volumeMounts:
+                  - {name: vault-secrets, mountPath: /vault/secrets, readOnly: true}
+            volumes:
+              # A token for the vault only (its audience), renewed by Kubernetes. It is no use on the Kubernetes API.
+              - name: vault-token
+                projected:
+                  sources:
+                    - serviceAccountToken: {path: token, audience: vault-manager, expirationSeconds: 600}
+              - name: vault-secrets
+                emptyDir: {medium: Memory, sizeLimit: 1Mi}

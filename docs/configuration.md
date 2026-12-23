@@ -6,6 +6,7 @@ Everything is an environment variable.
 |---|---|---|
 | `DATABASE_URL` | (required) | PostgreSQL URL. kind: from the Secret `falcon-db` that pgaas-agent writes. Local: `scripts/pgaas-db.sh` |
 | `ERS_URL` | `http://localhost:8098` | ERS. kind: `http://ers.product-dev.svc.cluster.local:8098`; `make backend`: `http://localhost:8198` |
+| `FALCON_SECRETS_DIR` | (none) | A directory with one file per setting, named after it; the files win over the environment. kind: `/vault/secrets`, written by vault-agent ([vault.md](vault.md)) |
 | `ERS_KEY` | (none) | The ERS access key (`ers_…`). kind: Secret `falcon-ers-key` (`make ers-key`). Never sent to the browser |
 | `PORT` | `8099` | HTTP port |
 | `FALCON_ERS_CHECK_MS` | `60000` | How often Falcon asks ERS whether its registration still stands (it stops reading on 401) |
