@@ -18,6 +18,10 @@ generator ──► card-swipes ──► EDS (validate) ──► card-swipes-a
 
 Stack: Node + Express 5, `pg`, React 19 + Vite, the same design system as EDS, ERS, Hawkeye and Red Skull (ocean-blue accent).
 
+**Watch the video** (54 seconds, with sound):
+
+https://github.com/user-attachments/assets/9521e3d1-a53d-4bd5-9c13-8b5c1d7eab83
+
 ## Screenshots
 
 | Sign in: password or Heimdall | Signed out of Falcon only |
